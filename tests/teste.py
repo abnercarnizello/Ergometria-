@@ -74,7 +74,9 @@ with tempfile.TemporaryDirectory() as tmp:
     assert pedir('GET', '/ping') == (200, b'ergocdb')
     st, pagina = pedir('GET', '/')
     assert st == 200 and b'Gerador de laudos' in pagina and b'ergo-save' in pagina
-    assert pedir('GET', '/api/config') == (200, {'pacs': 'http://10.50.35.84/pacsswap/cgi/pswp.exe'})
+    conf = pedir('GET', '/api/config')[1]
+    assert conf['pacs'] == 'http://10.50.35.84/pacsswap/cgi/pswp.exe' and 'Bruce' in conf['estagios'] and conf['esteira'] == ''
+    assert pedir('GET', '/api/vivo') == (200, {'fase': 'nenhum'})
 
     # lista: só ergometrias, a mais recente primeiro
     st, exames = pedir('GET', '/api/exames')

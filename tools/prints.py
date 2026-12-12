@@ -36,7 +36,7 @@ def main(pasta):
             pg.press('#pad', 'Enter')
 
         def fase(nome):
-            pg.wait_for_function("document.getElementById('fase').textContent === %r" % nome, timeout=30000)
+            pg.locator('#fase', has_text=nome).wait_for(timeout=30000)  # sem wait_for_function: a CSP da página barra eval
 
         try:
             pg.goto(url + '/exame')

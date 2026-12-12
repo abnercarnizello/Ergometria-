@@ -67,6 +67,7 @@ Um duplo clique:
    - "Gravar no ErgoPC" grava o RTF direto no campo `ERGOMETRIAS.LAUDO` do exame escolhido, depois de uma confirmação.
 5. "Abrir PACS" abre o PACS Swap do CDB na tela de entrada, para conferir o impresso capturado e finalizar. O endereço vem no programa e pode ser trocado no `ergocdb.ini`. Login e senha ficam por conta do navegador do PC do exame (a tela de entrada tem campos comuns de usuário e senha, que o navegador se oferece para salvar); o programa não lê nem guarda a senha.
 6. "Copiar laudo" continua servindo a Central de Laudos.
+7. A tela **Exame** do mesmo programa faz o exame sem o ErgoPC (ECG, FC, ST, estágios, esteira, pressão, registros) e entrega o resultado ao gerador. Ainda não rodou em aparelho: ver [exame-ao-vivo.md](exame-ao-vivo.md).
 
 Como o programa é feito:
 
@@ -87,6 +88,9 @@ Testado neste ambiente (Linux, Python 3.13, Firebird 3, banco inventado de `test
 - A página rodando em jsdom contra o programa: exame → paciente, data e % da FC → laudo copiado e gravado.
 
 - `python tests/teste_aparelhos.py`: esteira KT e ECG USB contra aparelhos simulados (quadros, rampa, limites, parada, abertura do aparelho, derivações calculadas, bancada, calibração, escala e os dois filtros do ECG).
+
+- `python tests/teste_exame.py`: o exame inteiro contra aparelhos e relógio simulados (calibração, FC, estágios e carga na esteira, registros automáticos, pressão, tela ausente, parada, recuperação, resumo).
+- No GitHub Actions: o `.exe` abre um exame em simulação e mede a FC do traçado sintético; as telas são fotografadas num Chromium e os prints vão para o ramo `prints`.
 
 Não testado, depende do PC do exame:
 
