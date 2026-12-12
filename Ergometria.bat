@@ -26,6 +26,8 @@ function Read-Ini($path) {
 $cfg = @{}
 $cfgFile = Join-Path $here 'ergometria.ini'
 if (Test-Path -LiteralPath $cfgFile) { $cfg = Read-Ini $cfgFile }
+# PACS Swap do CDB (rede interna); [sistemas] pacs= no ergometria.ini troca o endereco
+$pacs = if ($cfg.ContainsKey('sistemas.pacs')) { $cfg['sistemas.pacs'] } else { 'http://10.50.35.84/pacsswap/cgi/pswp.exe' }
 
 function Get-ErgoExe {
   $c = @($cfg['ergopc.exe'])
@@ -153,7 +155,7 @@ while ($listener.IsListening) {
     } elseif ($route -eq 'GET /ping') {
       Send-Text $ctx 200 'text/plain' 'ergometria'
     } elseif ($route -eq 'GET /config') {
-      Send-Text $ctx 200 'application/json' (@{ pacs = [string]$cfg['sistemas.pacs'] } | ConvertTo-Json -Compress)
+      Send-Text $ctx 200 'application/json' ('{"pacs":"' + $pacs.Replace('\','\\').Replace('"','\"') + '"}')
     } elseif ($route -eq 'GET /exames') {
       Send-Text $ctx 200 'text/plain' (Get-Exames)
     } elseif ($route -eq 'POST /clipboard' -and $req.Headers['X-Ergo'] -eq '1') {

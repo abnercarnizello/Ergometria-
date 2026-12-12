@@ -61,7 +61,8 @@ Um duplo clique:
 2. Abre o gerador em `http://localhost:47600/`, já ligado ao banco do ErgoPC.
 3. No gerador, "Exame do ErgoPC" lista os 40 exames mais recentes. Ao escolher um, aparecem FC máxima atingida e prevista, PA pré e máxima, duração, protocolo, MET e VO2, e o % da FC máxima entra no laudo sozinho. Em medicina nuclear, o % da FC na injeção é calculado sobre a mesma FC prevista.
 4. "Copiar p/ Micromed" põe o laudo formatado direto na área de transferência (bipe); é só colar no ErgoPC. Não precisa mais do `Auxiliar_Micromed.bat` nem da pasta Downloads.
-5. "Copiar laudo" continua servindo a Central de Laudos. "Abrir PACS" aparece se o endereço estiver no `ergometria.ini`.
+5. "Abrir PACS" abre o PACS Swap do CDB na tela de entrada, para conferir o impresso capturado e finalizar. O endereço vem no lançador e pode ser trocado no `ergometria.ini`. Login e senha ficam por conta do navegador do PC do exame (a tela de entrada tem campos comuns de usuário e senha, que o navegador se oferece para salvar); o programa não lê nem guarda a senha.
+6. "Copiar laudo" continua servindo a Central de Laudos.
 
 Decisões:
 
@@ -81,9 +82,11 @@ Não testado, depende do PC do exame:
 - Área de transferência e colagem no editor de laudo do ErgoPC (a rotina é a mesma do `Auxiliar_Micromed.bat`).
 - A aparência do painel novo num navegador: aqui não havia navegador para renderizar.
 - Se `PSMAX`/`PDMAX` e `FCMAXPREV` vêm sempre preenchidos na base do CDB.
+- O botão "Abrir PACS": o endereço só responde na rede interna do CDB. Falta ver se o navegador salva e preenche o login na tela de entrada do PACS Swap.
 
 ## 6. Próximos passos possíveis
 
 - Curva de PA e FC por estágio (`REGISTROSPRESSAO`) no painel.
+- Login automático no PACS Swap, ou envio do laudo por ele, sem passar pela tela: depende de teste dentro da rede do CDB, porque as páginas salvas não trazem os scripts do sistema.
 - Gravar o laudo direto em `ERGOMETRIAS.LAUDO`, sem colar. É escrita no banco do fabricante e precisa de teste com o ErgoPC fechado e aberto.
 - Substituir a captura de ECG e o controle da esteira por código próprio: exige descompilar (Ghidra), capturar o tráfego USB e serial no PC do exame e testar com o equipamento.

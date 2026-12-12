@@ -9,7 +9,9 @@ Programa integrado de ergometria para o CDB.
 
 O lançador abre o ErgoPC (exame, ECG e esteira continuam nele), abre o gerador de laudos já ligado ao banco do ErgoPC e põe o laudo pronto na área de transferência para colar no ErgoPC e nos demais sistemas. Ele só lê o banco, não instala nada e atende só o próprio computador.
 
-Se o ErgoPC ou o Firebird estiverem fora do lugar padrão, ou para ter o botão "Abrir PACS", copie `ergometria.exemplo.ini` como `ergometria.ini` e preencha.
+"Abrir PACS" abre o PACS Swap do CDB (só funciona na rede interna). O programa não guarda login nem senha: no primeiro acesso, deixe o navegador do PC do exame salvar.
+
+Se o ErgoPC ou o Firebird estiverem fora do lugar padrão, ou se o endereço do PACS mudar, copie `ergometria.exemplo.ini` como `ergometria.ini` e preencha.
 
 O mapa da pasta Ergo, o que a engenharia reversa encontrou, o desenho do fluxo e o que ainda falta testar no PC do exame estão em [docs/mapa-e-fluxo.md](docs/mapa-e-fluxo.md).
 
