@@ -1,0 +1,22 @@
+name: build-windows
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+jobs:
+  exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      # 32 bits: o fbclient.dll do Firebird 2.0 instalado no PC da ergometria é 32 bits
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x86
+      - run: pip install -r requirements.txt pyinstaller
+      - run: pyinstaller --onefile --name ErgoCDB --add-data "web;web" ergocdb/__main__.py
+      - run: copy ergocdb.ini.exemplo dist\ergocdb.ini.exemplo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ErgoCDB
+          path: dist/

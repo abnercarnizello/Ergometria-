@@ -1,1 +1,7 @@
-ergometria.ini
+__pycache__/
+build/
+dist/
+*.spec
+ergocdb.ini
+*.fdb
+*.FDB
