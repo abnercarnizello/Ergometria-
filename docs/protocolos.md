@@ -145,7 +145,7 @@ Classe `TEletro` (`TEletro.cpp`, código ≈0x46b000–0x4718d4). Transporte abs
 
 ## 5. O que falta, e por onde sai
 
-Estado em 12/12/2026. Os itens 5 e 6 abaixo e o nome das medidas de ST (item 3) foram resolvidos pelo descompilador: ver item 6 deste documento. Os itens 1, 2, 4 e 7 continuam abertos.
+Estado em 12/12/2026. Os itens 5 e 6 abaixo e o nome das medidas de ST (item 3) foram resolvidos pelo descompilador: ver item 6 deste documento. Os itens 1, 2, 4 e 7 continuam abertos. Depois disso, QRS, FC, batimento médio e cálculo do ST foram lidos por desmontagem em [ecg-qrs-st.md](ecg-qrs-st.md), e protocolos, máquina de estados, registros, pressão e fórmulas de VO2 em [exame-sequencia.md](exame-sequencia.md); o que cada um deixa em aberto está no fim de cada documento.
 
 **Para o descompilador** (lógica longa, ruim de seguir instrução a instrução). É o que a tela do exame precisa:
 
@@ -222,3 +222,8 @@ Consequência: os float32 gravados em AmplR/NivelST/NivelPTJ estão **em mV** (�
 **INFERIDO**: o campo que falta na versão 2.0 de Exames é `Numero` (a única coluna de EXAMES preenchida depois por `UPDATE EXAMES SET NUMERO=NUMEROEXAME`). Não confirmado em `0x4b3e74`.
 
 **Ainda aberto**: detecção de QRS e FC, batimento médio, cálculo das medidas de ST (só os nomes foram resolvidos), máquina de estados e protocolos, resposta do Tango+ (itens 1, 2, 3 em parte, 4 e 7 do item 5).
+
+## 7. Lido depois do item 6
+
+- [ecg-qrs-st.md](ecg-qrs-st.md): detector de QRS (`0x46c810`), FC pela média dos últimos 8 RR, batimento médio em blocos de 16, pontos fixos do ST (isoelétrica 56,7 ms antes do R, J 60 ms depois, Y a 80 ms do J por padrão) e as quatro medidas em mV e mV/s.
+- [exame-sequencia.md](exame-sequencia.md): os 18 protocolos de fábrica (tabelas PROTOCOLOS e ESTAGIOS do banco), fases 0, 5, 10, 20, 30 e 40, troca de estágio, rampa, recuperação, registros automáticos, disparo e leitura do Tango+ e fórmulas de VO2 e MET. A FC máxima prevista não foi localizada.
