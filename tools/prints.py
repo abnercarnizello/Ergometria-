@@ -56,9 +56,11 @@ def main(pasta):
             pg.wait_for_timeout(58000)  # estágio 2
             foto('3-esforco.png')
             pg.set_viewport_size({'width': 1366, 'height': 660})  # monitor pequeno, com a moldura do navegador
+            pg.select_option('#ganho', '20')  # 5 mm/mV, para as derivações não se cruzarem na tela baixa
             pg.wait_for_timeout(6000)
             foto('3b-esforco-1366.png')
             pg.set_viewport_size({'width': 1440, 'height': 900})
+            pg.select_option('#ganho', '40')
             pg.click('#principal')
             fase('Recuperação')
             pg.wait_for_timeout(66000)

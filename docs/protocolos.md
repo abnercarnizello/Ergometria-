@@ -6,7 +6,7 @@ Itens 1–5: sem descompilador. Item 6: Ghidra 12.1.4 pelo REA (12/12/2026), mes
 
 **Nada aqui foi validado em hardware.** "LIDO" = está no código, com endereço. "INFERIDO" = interpretação. Não há dado de paciente neste arquivo.
 
-O que virou código: `ergocdb/esteira.py` (família KT, item 1a) e `ergocdb/ecg.py` (item 2), com teste contra aparelhos simulados em `tests/teste_aparelhos.py` e teste de bancada em `ergocdb/bancada.py`.
+O que virou código: `ergocdb/esteira.py` (família KT, item 1a) e `ergocdb/ecg.py` (item 2), com teste contra aparelhos simulados em `tests/teste_aparelhos.py` e teste de bancada em `ergocdb/bancada.py`. O exame inteiro (fases, estágios, FC, ST, registros) está em `ergocdb/exame.py` e `ergocdb/medidas.py`, com a tela em `web/exame.html`, conferido só em simulação: ver [exame-ao-vivo.md](exame-ao-vivo.md).
 
 ## Tabela-resumo
 

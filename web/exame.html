@@ -20,7 +20,7 @@ button:active{background:#dfecea}
 button:disabled{cursor:default;color:#8b9a9e;background:#f4f6f6;border-color:var(--line)}
 :focus-visible{outline:2px solid #188077;outline-offset:2px}
 input,select{width:100%;border:1px solid #c3cfd1;background:#fff;color:#213139;border-radius:5px;padding:9px 10px;min-width:0}
-input:invalid{border-color:var(--danger)}
+input:not(:placeholder-shown):invalid{border-color:var(--danger)}
 label,.rotulo{display:block;font-size:13px;color:var(--muted);margin-bottom:5px}
 h1,h2,p,dl,dd{margin:0}
 .primary{background:var(--primary);color:#fff;border-color:var(--primary);font-weight:600}
@@ -74,6 +74,7 @@ nav a[aria-current]{background:#e3efed;color:var(--ink);font-weight:600}
 .filtros{display:flex;gap:14px;margin-left:16px;font-size:13px;color:var(--muted)}
 .filtros label{display:flex;align-items:center;gap:6px;margin:0;cursor:pointer}
 .filtros input{width:auto}
+.filtros select{width:auto;padding:5px 6px;font-size:13px}
 #parar{margin-left:auto;font-size:16px;padding:11px 26px;letter-spacing:.2px}
 #parar:disabled{background:#f4f6f6;color:#7c8b8f;border-color:var(--line);font-weight:400}
 #resumo-fim{font-size:15px;color:var(--ink)}
@@ -153,8 +154,8 @@ a.botao{display:inline-block;border-radius:6px;padding:11px 16px;text-decoration
   <h2>Novo exame</h2>
   <div class="campos">
    <div class="c6"><label for="nome">Paciente</label><input id="nome" maxlength="80"></div>
-   <div class="c2"><label for="idade">Idade</label><input id="idade" type="number" min="1" max="120" inputmode="numeric" required></div>
-   <div class="c2"><label for="peso">Peso (kg)</label><input id="peso" type="number" min="1" max="400" step="0.1" inputmode="decimal"></div>
+   <div class="c2"><label for="idade">Idade</label><input id="idade" placeholder=" " type="number" min="1" max="120" inputmode="numeric" required></div>
+   <div class="c2"><label for="peso">Peso (kg)</label><input id="peso" placeholder=" " type="number" min="1" max="400" step="0.1" inputmode="decimal"></div>
    <div class="c2"><span class="rotulo">Sexo</span><div class="opcoes"><input type="radio" name="sexo" id="sexo-m" value="M" checked><label for="sexo-m">Masculino</label><input type="radio" name="sexo" id="sexo-f" value="F"><label for="sexo-f">Feminino</label></div></div>
    <div class="c3"><label for="protocolo">Protocolo</label><select id="protocolo"></select></div>
    <div class="c3"><label for="cond">Perfil para o VO2 (só no Bruce)</label><select id="cond"><option value="">Ativo</option><option>Sedentário</option><option>Cardiopata</option></select></div>
@@ -178,18 +179,18 @@ a.botao{display:inline-block;border-radius:6px;padding:11px 16px;text-decoration
   <span id="resumo-fim" hidden></span>
   <a class="botao primary" id="laudar" href="/" hidden>Fazer o laudo</a>
   <button id="novo" type="button" hidden>Novo exame</button>
-  <div class="filtros" id="filtros"><label><input type="checkbox" id="f-rede" checked>Filtro de rede</label><label><input type="checkbox" id="f-musc" checked>Filtro muscular</label></div>
+  <div class="filtros" id="filtros"><label><input type="checkbox" id="f-rede" checked>Filtro de rede</label><label><input type="checkbox" id="f-musc" checked>Filtro muscular</label><label>Ganho<select id="ganho"><option value="20">5 mm/mV</option><option value="40" selected>10 mm/mV</option><option value="80">20 mm/mV</option></select></label></div>
   <button class="danger" id="parar" type="button">Parar esteira</button>
  </div>
  <div class="protocolo" id="protocolo-linha" aria-label="Estágios do protocolo"></div>
  <div class="ecg">
   <div class="coluna" id="col-a"><canvas></canvas></div>
-  <div class="coluna" id="col-b"><canvas></canvas><div class="escala">25 mm/s · 10 mm/mV · 1 mm = 4 pontos da tela</div></div>
+  <div class="coluna" id="col-b"><canvas></canvas><div class="escala" id="escala"></div></div>
   <div id="espera" hidden>Calibrando o ECG…</div>
  </div>
  <aside class="painel" aria-label="Números do exame">
   <section>
-   <h2>Frequência cardíaca</h2>
+   <h2 id="fc-titulo">Frequência cardíaca</h2>
    <div class="fc"><span id="fc" class="num">–</span><small>bpm</small></div>
    <canvas id="fc-tend" aria-hidden="true"></canvas>
    <div class="linha"><span id="fc-pct"></span><span id="fc-max"></span></div>
@@ -208,8 +209,8 @@ a.botao{display:inline-block;border-radius:6px;padding:11px 16px;text-decoration
    <h2>Pressão arterial</h2>
    <div id="pedir-pa" hidden></div>
    <form class="pa" id="form-pa" autocomplete="off">
-    <div><label for="pas">Sistólica</label><input id="pas" class="num" type="number" min="40" max="320" inputmode="numeric" required></div>
-    <div><label for="pad">Diastólica</label><input id="pad" class="num" type="number" min="20" max="200" inputmode="numeric" required></div>
+    <div><label for="pas">Sistólica</label><input id="pas" placeholder=" " class="num" type="number" min="40" max="320" inputmode="numeric" required></div>
+    <div><label for="pad">Diastólica</label><input id="pad" placeholder=" " class="num" type="number" min="20" max="200" inputmode="numeric" required></div>
     <button>Anotar</button>
    </form>
    <p id="erro-pa" role="alert" hidden></p>
@@ -218,7 +219,7 @@ a.botao{display:inline-block;border-radius:6px;padding:11px 16px;text-decoration
   </section>
  </aside>
  <div class="medios">
-  <h2>Batimento médio de 16 batimentos · ST em mm · marcas nos pontos fixos a partir do R: base −57 ms, J +60 ms, ST +140 ms</h2>
+  <h2>Batimento médio de 16 batimentos · ST em mm (1 mm = 0,1 mV) · marcas nos pontos fixos a partir do R: base −57 ms, J +60 ms, ST +140 ms</h2>
   <div id="medios"></div>
  </div>
 </main>
@@ -227,9 +228,10 @@ a.botao{display:inline-block;border-radius:6px;padding:11px 16px;text-decoration
 'use strict';
 const $ = id => document.getElementById(id);
 const DERIV = ['I', 'II', 'III', 'aVR', 'aVL', 'aVF', 'V1', 'V2', 'V3', 'V4', 'V5', 'V6'];
-const PX_S = 100, PX_MV = 40, POR_MV = 200, HZ = 300;  // 1 mm = 4 px: 25 mm/s e 10 mm/mV
+const PX_S = 100, POR_MV = 200, HZ = 300;  // 1 mm = 4 px: 25 mm/s
+let PX_MV = 40;  // 10 mm/mV; o seletor de ganho troca
 const FASES = {preparo: 'Preparando', repouso: 'Repouso', esforco: 'Esforço', recuperacao: 'Recuperação', fim: 'Encerrado'};
-const NOME_PRINCIPAL = {repouso: 'Iniciar esforço', esforco: 'Recuperação', recuperacao: 'Encerrar exame'};
+const NOME_PRINCIPAL = {repouso: 'Iniciar esforço', esforco: 'Iniciar recuperação', recuperacao: 'Encerrar exame'};
 let cfg = {}, e = null, n = 0, vMedia = -1, fila = [], falhas = 0, querNovo = false, armado = 0, exameVisto = '';
 
 const br = (v, casas) => Number(v).toFixed(casas).replace('.', ',');
@@ -295,6 +297,7 @@ function armarTela() {
   c.deriv.forEach((d, i) => { const s = document.createElement('span'); s.textContent = d; s.style.top = (i * c.h / 6 + 3) + 'px'; c.el.append(s); });
  }
  porVolta = Math.max(1, Math.floor(colunas[0].w * HZ / PX_S)); pos = 0;
+ $('escala').textContent = '25 mm/s · ' + PX_MV / 4 + ' mm/mV · 1 mm = 4 pixels';
 }
 function tracar(amostra) {
  const x = (pos % porVolta) * PX_S / HZ;
@@ -320,7 +323,8 @@ function quadro(t) {
  while (k-- > 0) tracar(fila.shift());
  requestAnimationFrame(quadro);
 }
-window.addEventListener('resize', () => { if (!$('sala').hidden) armarTela(); });
+new ResizeObserver(() => { if (!$('sala').hidden && (colunas[0].el.clientWidth !== colunas[0].w || colunas[0].el.clientHeight !== colunas[0].h)) armarTela(); }).observe(colunas[0].el);
+$('ganho').onchange = () => { PX_MV = +$('ganho').value; armarTela(); };
 
 /* ---- batimento médio ---- */
 function armarMedios() {
@@ -331,13 +335,16 @@ function armarMedios() {
 }
 function desenharMedios(media, pontos, st) {
  const dpr = window.devicePixelRatio || 1;
+ // todos na mesma escala, reduzida de 10 mm/mV só o bastante para o maior caber
+ const maior = Math.max(1, ...DERIV.map(d => (media[d] || []).length ? Math.max(...media[d]) - Math.min(...media[d]) : 0));
+ const pxMv = Math.min(40, ($('med-I').clientHeight - 10) / (maior / POR_MV));
  for (const d of DERIV) {
   const cv = $('med-' + d), w = cv.clientWidth, h = cv.clientHeight, g = cv.getContext('2d'), m = media[d] || [], med = st[d];
   cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0);
   if (!m.length) continue;
   const r = med ? med[3] : Math.round(m.length * .4), base = med ? m[r + pontos[0]] : 0, passo = PX_S / HZ, x0 = w * .42 - r * passo;
-  const acima = Math.max(...m) - base, abaixo = base - Math.min(...m), y0 = h / 2 + (acima - abaixo) / 2 / POR_MV * PX_MV;
-  const y = v => y0 - (v - base) / POR_MV * PX_MV;
+  const acima = Math.max(...m) - base, abaixo = base - Math.min(...m), y0 = h / 2 + (acima - abaixo) / 2 / POR_MV * pxMv;
+  const y = v => y0 - (v - base) / POR_MV * pxMv;
   if (med) {  // onde o programa mediu: linha de base, J e ST
    g.strokeStyle = '#156363'; g.lineWidth = 1;
    pontos.forEach(p => { const x = Math.round(x0 + (r + p) * passo) + .5; g.beginPath(); g.moveTo(x, y(m[r + p]) - 7); g.lineTo(x, y(m[r + p]) + 7); g.stroke(); });
@@ -385,7 +392,7 @@ function aplicar(novo) {
 
  const id = e.paciente.nome + '|' + e.protocolo + '|' + e.estagios.length + '|' + e.simulado;
  if (!antes || antes.fase === 'nenhum' || id !== exameVisto || (antes.fase === 'fim' && fase !== 'fim') || !colunas[0].g) {
-  exameVisto = id; armarTela(); armarMedios(); linhaProtocolo(); vMedia = -1;
+  exameVisto = id; armarMedios(); linhaProtocolo(); armarTela(); vMedia = -1;
   document.title = (e.paciente.nome || 'Exame') + ' · ErgoCDB';
  }
  // traçado novo para a fila
@@ -398,6 +405,7 @@ function aplicar(novo) {
  mostrar('erro', e.erro); mostrar('aviso', e.aviso); $('congelado').hidden = !e.congelado;
  $('espera').hidden = fase !== 'preparo';
  $('fc').textContent = e.fc || '–';
+ $('fc-titulo').textContent = fase === 'fim' ? 'Frequência cardíaca ao encerrar' : 'Frequência cardíaca';
  $('fc-pct').textContent = e.fc && e.fc_prev ? Math.round(e.fc / e.fc_prev * 100) + ' % da máxima prevista (' + e.fc_prev + ')' : '';
  $('fc-max').textContent = e.fc_max ? 'máx. ' + e.fc_max : '';
  tendencia(e.tendencia);
