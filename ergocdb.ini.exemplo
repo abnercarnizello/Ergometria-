@@ -1,0 +1,11 @@
+[ergopc]
+; Caminho da base no PC da ergometria (servidor Firebird local)
+dsn = localhost:C:\Program Files (x86)\Micromed\ErgoPC\DB\ERGOPC13.FDB
+usuario = SYSDBA
+senha = masterkey
+; fbclient.dll do Firebird instalado (deixe vazio para procurar no PATH/registro)
+fbclient = C:\Program Files (x86)\Firebird\Firebird_2_0\bin\fbclient.dll
+
+[servidor]
+porta = 8765
+abrir_navegador = sim
