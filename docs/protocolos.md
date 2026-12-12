@@ -2,7 +2,7 @@
 
 Alvo: `ErgoPC.exe` (PE32 x86, C++Builder 2009, sha256 `5a27638a…e520ab`, ImageBase 0x400000).
 Método: desmontagem das regiões de interesse com capstone e pefile, tabela de exportação do próprio EXE (1125 símbolos com nomes C++), RTTI, strings e os DFMs. Os endereços abaixo são do executável e podem ser conferidos em qualquer desmontador.
-Sem descompilador: o REA só rodou as inspeções estáticas, porque nenhum motor (Ghidra, IDA) está instalado.
+Itens 1–5: sem descompilador. Item 6: Ghidra 12.1.4 pelo REA (12/12/2026), mesmo executável (sha256 conferido).
 
 **Nada aqui foi validado em hardware.** "LIDO" = está no código, com endereço. "INFERIDO" = interpretação. Não há dado de paciente neste arquivo.
 
@@ -15,7 +15,7 @@ O que virou código: `ergocdb/esteira.py` (família KT, item 1a) e `ergocdb/ecg.
 | 1a. Esteira KT 10/12/16, ATL, SATL (Inbramed) | Porta, quadro, escalas, rampa, parada: lidos | Alta no que foi lido; semântica do lado da esteira não verificável |
 | 1b. Outros modelos (EG700X, Trackmaster, Centurion, RT300, KR-320, C300) | Baud/paridade, limites, temporizadores, endereços das rotinas; quadros só em parte | Média (parâmetros) / baixa (quadros) |
 | 2. ECG USB Micromed (SiUSBXp) | Abertura, linha, reset, comandos de 1 letra, quadro, canais, derivações, 600 Hz, 12 bits | Alta na estrutura. Escala, calibração, filtros e mapa dos comandos: lidos depois, em [ecg-escala-filtros.md](ecg-escala-filtros.md) |
-| 3. Blobs do banco e `.erg` | Só nomes de campos e pistas (13 canais int16) | Baixa: layout byte a byte não lido |
+| 3. Blobs do banco e `.erg` | Layout em [formato-gravado.md](formato-gravado.md); leitores, quebras de linha, regra 2.0, TipoRegistro e Fase no item 6 | Alta no código; nada conferido contra exame gravado |
 | 4. Tango+ | Porta e comandos ASCII lidos | Alta nos comandos; resposta só em parte |
 
 ---
@@ -145,7 +145,7 @@ Classe `TEletro` (`TEletro.cpp`, código ≈0x46b000–0x4718d4). Transporte abs
 
 ## 5. O que falta, e por onde sai
 
-Estado em 12/12/2026. Tudo o que está nos três documentos saiu por desmontagem direta; o descompilador (Ghidra, pelo REA) ainda não rodou neste executável.
+Estado em 12/12/2026. Os itens 5 e 6 abaixo e o nome das medidas de ST (item 3) foram resolvidos pelo descompilador: ver item 6 deste documento. Os itens 1, 2, 4 e 7 continuam abertos.
 
 **Para o descompilador** (lógica longa, ruim de seguir instrução a instrução). É o que a tela do exame precisa:
 
@@ -163,3 +163,62 @@ Estado em 12/12/2026. Tudo o que está nos três documentos saiu por desmontagem
 - Se a esteira obedece ao quadro lido, e o que ela faz se o programa morre sem mandar a parada.
 - Tipos de coluna e subtipos de blob do banco: `isql -x` com o Firebird 2 do próprio PC do exame (o Firebird 3 não abre ODS 11).
 - Um exame de teste sem paciente, exportado em `.erg`, para comparar byte a byte com [formato-gravado.md](formato-gravado.md).
+
+---
+
+## 6. Achados do descompilador (Ghidra 12.1.4 via REA)
+
+Sessão REA sobre o mesmo `ErgoPC.exe` (sha256 `5a27638ada888420fbd7821cad3a495e0bab3973614e9cc77b4a14cc37e520ab`), provedor `ghidra`, análise padrão. Pseudocódigo do Ghidra, não fonte original. Handlers sem função criada pelo Ghidra (só referenciados pela tabela de métodos publicados) foram lidos por desmontagem. Nada conferido em exame gravado nem no aparelho.
+
+### 6.1 Escala: as quatro medidas de ST têm nome e unidade
+
+**LIDO** (impressão do registro, `0x4528c8`; strings em `0x7edc68`–`0x7edd18`): a folha mostra duas medidas escolhidas na configuração (`[[0x839e3c]+0xe70]` e `[+0xe74]`), cada uma por um `switch`:
+
+| Índice | Campo do banco (REGISTROS) | Rótulo impresso | Origem no TEletro |
+|---|---|---|---|
+| 0 | `AmplR` | `AmpR` | `[+0xf4]` |
+| 1 | `NivelST` | `STY` | `[+0x15c]` |
+| 2 | `NivelPTJ` | `STJ` | `[+0x128]` |
+| 3 | `InclST` | `InclST` | `[+0x190]` |
+
+Unidade: se `[[0x839e3c]+0xea8]==0` o sufixo é `mV`; senão os valores (exceto InclST) são multiplicados por 10,0 e o sufixo é `mm` (laços entre `0x4541b9` e `0x45427e`). InclST leva `mV/s` (string `"  mV/s  mm/mV"`). Formato `#,##0.00`.
+
+Consequência: os float32 gravados em AmplR/NivelST/NivelPTJ estão **em mV** (×10 = mm só a 10 mm/mV) e InclST em mV/s. `STJ` = ST no ponto J; `STY` = ST no ponto Y (J+X). Isso confirma a leitura de [ecg-escala-filtros.md](ecg-escala-filtros.md) §1 (200 unidades = 1 mV) e substitui a nomeação "inferida" dos quatro campos de lá.
+
+### 6.2 Filtros: onde a interface liga e desliga
+
+**LIDO** (métodos publicados resolvidos pela tabela RTTI do formulário principal):
+
+| Handler | Endereço | Efeito |
+|---|---|---|
+| `pMenuItemFiltroRedeClick` | `0x4bcf9c` | sincroniza menu/botão/checkbox; `TEletro[+0x68]` ← estado (`0x4bd005`); config `[[0x839e3c]+0xec8]` ← estado; `[cfg+0xec4]=1` (config alterada) |
+| `pMenuItemFiltroMuscularClick` | `0x4bd03c` | idem para `TEletro[+0x69]` (`0x4bd09e`) e `[cfg+0xec9]` |
+| `pCheckBoxFiltroRedeClick` | `0x4bcdc8` | chama o handler comum e marca `[cfg+0xec4]=1` |
+
+`TEletro` fica em `[form+0xb5c]`. A escolha persiste na configuração (`0xec8` rede, `0xec9` muscular) e é gravada em cada registro (`FILTRO60HZ`, `FILTROMUSCULAR`, `0x46f5c0`). Não há outro filtro no caminho de impressão: a rotina `0x4528c8` desenha o buffer gravado sem filtrar (desenho em `0x444148`).
+
+### 6.3 Traçado gravado (REGISTROS): quem grava, quem lê
+
+**LIDO**
+- Criação do registro: `0x4ceaac(form, tipo)`, chamada por `pBotaoRegistroCurtoClick` (`0x4ce7f8`, **tipo 0**), `pBotaoRegistroLongoClick` (`0x4ce8e8`, **tipo 1**) e `pBotaoRegistroDeRepousoClick` (`0x4ce9d8`, **tipo 2**). Faz `Append` no REGISTROS e preenche: NumeroExame; NumeroRegistro = RecordCount+1; **TipoRegistro = tipo**; minutos/segundos do exame (`[form+0xb7c]`, `[+0xb7e]`) e a hora codificada; contador `[form+0xb84]`; **Fase = `[form+0xb64]`** (estado do exame); velocidade e inclinação (float); estágio; texto do protocolo; o campo em `+0x220` do data module recebe 1 se tipo 2 (repouso), senão `[form+0xbf4]`; Sensibilidade (13 bytes, getter `0x46f588`) e Cores (13 dwords de `[cfg+0xd1c]`). Por fim liga `TEletro[+0x4a9]` (`0x46f59c`).
+- A thread de aquisição (`0x46c174`, laço principal do TEletro; o `0x46c26f` citado antes está aqui, não é leitor) vê `[+0x4a9]`, chama `0x46f5c0` (amostras, médias, medidas, FC, filtros) e posta `0x81F4` com wParam `0xFA`. O despacho `0x4e4ecc` → `0x4b6f6c` → `0x4cfe94` faz o `Post` (se o dataset estiver em edição/inserção). A mesma thread manda o comando 130 (reinício) após 50 leituras vazias seguidas (`0x7f4acc` > 0x32).
+- Leitor da impressão (`0x4528c8`): `Amostras.SaveToStream` (`0x455658`) e cópia de **26·A bytes fixos** (`A·0x1a`, `0x4717c0`); derivação d começa em `d·2·A`. `Medias`: 26·B bytes (`0x455d9c`), comprimento útil de `ComprimentoMedias`. Sensibilidade: 13 bytes; Cores: 0x34 bytes, zeradas se o blob vier vazio ou `[cfg+0xed2]==0`. O canal da tira longa é o valor do campo `+0x220` (deslocamento `canal·2·A`).
+- Desenho (`0x444148`): para no primeiro valor **10000** da série. A sentinela vale para qualquer traço desenhado, não só para a média.
+
+**INFERIDO**
+- TipoRegistro 0 = curto, 1 = longo, 2 = repouso (nomes dos botões). O campo `+0x220` é o canal de ritmo (repouso fixa 1 = DII).
+- Fase 0x1E (30) = esforço e 0x28 (40) = recuperação: só esses dois valores aparecem nas comparações (`0x4cbeec`, `0x4cfe94`, `0x4ceaac`); valores < 0x28 são pré-recuperação. Outros valores não foram enumerados.
+- Para a impressão, `Amostras` deve ter 13 blocos de A amostras; um registro de 12 ou 3 derivações será lido com os blocos fora de posição. A resposta para L ≠ A: o leitor não usa o tamanho do blob, usa A.
+
+### 6.4 Arquivo .erg: o que faltava
+
+**LIDO**
+- Quebras de linha: as constantes de `0x4afca8` vêm de strings ANSI em `0x81416a` = `0A 0A 0A` e `0x81416e` = `0A 0A`, convertidas para UnicodeString. No arquivo: **LF puro** (`0A 00` em UTF-16LE), sem CR.
+- `0x4b3c88` (pula espaços): na leitura, descarta LF, CR, espaço e TAB antes de um bloco e recua 1 caractere. Logo o importador também aceita CRLF e indentação entre blocos.
+- `0x4b3cf8` (ressincronização): após erro num bloco, lê caracteres até achar de novo a sequência `\n\n\n` e continua do próximo registro.
+- Bloco de tabela `0x4b2c38`: pula espaços, lê até `;`, exige prefixo `Tabela` (senão "Bloco de tabela não começa com 'Tabela'. O bloco será rejeitado."), índice = `StrToInt` do resto (`0x50d678`), lê o nº de campos. Se diferente de `FieldCount`: com versão `2.1` é erro; com versão `2.0` (string `0x8147fc`) só passa se for a tabela **1 (Exames)** com **exatamente 1 campo a menos**. Depois exige `\n\n` e lê cada campo (`0x4b3e74`).
+- Conflito de paciente na importação `0x4b4ffc`: lê `Nome` e `DataNascimento` do registro importado e abre um diálogo. Opção 0: `Locate('Nome;DataNascimento')` na base e usa o `Numero` do paciente existente. Opção 1: renomear; se o novo nome ainda colide, pergunta "Tentar resolver novamente?"; se não colide, grava o novo Nome. Cancelar ou erro: "A importação foi cancelada."
+
+**INFERIDO**: o campo que falta na versão 2.0 de Exames é `Numero` (a única coluna de EXAMES preenchida depois por `UPDATE EXAMES SET NUMERO=NUMEROEXAME`). Não confirmado em `0x4b3e74`.
+
+**Ainda aberto**: detecção de QRS e FC, batimento médio, cálculo das medidas de ST (só os nomes foram resolvidos), máquina de estados e protocolos, resposta do Tango+ (itens 1, 2, 3 em parte, 4 e 7 do item 5).
