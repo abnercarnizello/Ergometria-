@@ -68,7 +68,7 @@ nav a[aria-current]{background:#e3efed;color:var(--ink);font-weight:600}
 
 /* sala do exame */
 #sala{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 330px;grid-template-rows:auto auto minmax(0,1fr) auto}
-.acoes{grid-column:1/3;display:flex;align-items:center;gap:8px;padding:10px 20px;background:#fff;border-bottom:1px solid var(--line)}
+.acoes{grid-column:1/3;display:flex;align-items:center;gap:8px;min-height:63px;padding:10px 20px;background:#fff;border-bottom:1px solid var(--line)}
 .acoes button{padding:11px 16px}
 #principal{min-width:170px;font-size:16px}
 .filtros{display:flex;gap:14px;margin-left:16px;font-size:13px;color:var(--muted)}
@@ -294,7 +294,7 @@ function armarTela() {
   c.g.lineWidth = 1.3; c.g.lineJoin = 'round'; c.g.strokeStyle = '#10262b';
   c.antes = null;
   c.el.querySelectorAll('span').forEach(s => s.remove());
-  c.deriv.forEach((d, i) => { const s = document.createElement('span'); s.textContent = d; s.style.top = (i * c.h / 6 + 3) + 'px'; c.el.append(s); });
+  c.deriv.forEach((d, i) => { const s = document.createElement('span'); s.textContent = d; s.style.top = 'calc(' + (i * 100 / 6) + '% + 3px)'; c.el.append(s); });
  }
  porVolta = Math.max(1, Math.floor(colunas[0].w * HZ / PX_S)); pos = 0;
  $('escala').textContent = '25 mm/s · ' + PX_MV / 4 + ' mm/mV · 1 mm = 4 pixels';
@@ -323,7 +323,8 @@ function quadro(t) {
  while (k-- > 0) tracar(fila.shift());
  requestAnimationFrame(quadro);
 }
-new ResizeObserver(() => { if (!$('sala').hidden && (colunas[0].el.clientWidth !== colunas[0].w || colunas[0].el.clientHeight !== colunas[0].h)) armarTela(); }).observe(colunas[0].el);
+// encerrado, o último traçado fica na tela: não rearmar
+new ResizeObserver(() => { if (!$('sala').hidden && e && e.fase !== 'fim' && (colunas[0].el.clientWidth !== colunas[0].w || colunas[0].el.clientHeight !== colunas[0].h)) armarTela(); }).observe(colunas[0].el);
 $('ganho').onchange = () => { PX_MV = +$('ganho').value; armarTela(); };
 
 /* ---- batimento médio ---- */
