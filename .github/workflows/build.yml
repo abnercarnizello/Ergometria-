@@ -16,6 +16,7 @@ jobs:
           architecture: x86
       - run: pip install -r requirements.txt pyinstaller
       - run: python tests/teste_aparelhos.py
+      - run: python tests/teste_exame.py
       - run: pyinstaller --onefile --name ErgoCDB --add-data "web;web" ergocdb/__main__.py
       - run: copy ergocdb.ini.exemplo dist\ergocdb.ini.exemplo
       - uses: actions/upload-artifact@v4
@@ -35,6 +36,14 @@ jobs:
               if ($ok) { break }
             }
             if (-not $ok) { throw 'O ErgoCDB.exe não entregou a página.' }
+            if ((Invoke-WebRequest http://127.0.0.1:8765/exame -UseBasicParsing).Content -notmatch '<h1>Exame</h1>') { throw 'O ErgoCDB.exe não entregou a tela do exame.' }
+            # exame em simulação dentro do .exe: calibra, mede a FC do traçado sintético e para
+            $h = @{ 'X-Ergo' = '1' }
+            Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8765/api/vivo -Headers $h -ContentType 'application/json' -Body '{"cmd":"novo","simulado":true,"protocolo":"Bruce","paciente":{"idade":50}}' | Out-Null
+            Start-Sleep 20
+            $e = Invoke-RestMethod http://127.0.0.1:8765/api/vivo
+            if ($e.fase -ne 'repouso' -or $e.fc -lt 50 -or $e.erro) { throw "O exame em simulação não andou: fase $($e.fase), FC $($e.fc), $($e.erro)" }
+            Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8765/api/vivo -Headers $h -ContentType 'application/json' -Body '{"cmd":"encerrar"}' | Out-Null
           } finally { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
       - name: A bancada vem dentro do .exe, com a biblioteca da serial
         shell: pwsh
@@ -42,3 +51,28 @@ jobs:
           $saida = ('SIM' | & dist\ErgoCDB.exe bancada esteira COM250 2>&1 | Out-String)
           if ($saida -notmatch 'COM250' -or $saida -match 'No module named') { throw "A bancada não abriu como esperado: $saida" }
           exit 0
+
+  # Prints das telas com o exame em simulação (paciente inventado), publicados no ramo "prints" para conferência visual
+  prints:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt playwright
+      - run: playwright install --with-deps chromium
+      - run: python tests/teste_exame.py
+      - run: python tools/prints.py prints
+      - name: Publica no ramo prints
+        if: always()
+        run: |
+          cd prints
+          git init -q -b prints
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -qm "Prints das telas em simulação, de $GITHUB_SHA"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" prints

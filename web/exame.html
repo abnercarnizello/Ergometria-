@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Exame · ErgoCDB</title>
+<style>
+:root{font-family:Arial,sans-serif;color:#213139;background:#f3f5f5;font-size:15px;
+ --line:#d9e1e2;--ink:#183c43;--accent:#156363;--muted:#55696f;--primary:#176567;--danger:#b3261e;--paper:#fffdfb;--mm:#f6e7e4;--cm:#ebcfca}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;min-width:1100px}
+::selection{background:#cfe6e2}
+button,input,select{font:inherit}
+button,select{cursor:pointer}
+button{border:1px solid #c3cfd1;background:#fff;border-radius:6px;padding:9px 14px;color:var(--ink);transition:background-color .15s,border-color .15s}
+button:hover{background:#edf4f3}
+button:active{background:#dfecea}
+button:disabled{cursor:default;color:#8b9a9e;background:#f4f6f6;border-color:var(--line)}
+:focus-visible{outline:2px solid #188077;outline-offset:2px}
+input,select{width:100%;border:1px solid #c3cfd1;background:#fff;color:#213139;border-radius:5px;padding:9px 10px;min-width:0}
+input:invalid{border-color:var(--danger)}
+label,.rotulo{display:block;font-size:13px;color:var(--muted);margin-bottom:5px}
+h1,h2,p,dl,dd{margin:0}
+.primary{background:var(--primary);color:#fff;border-color:var(--primary);font-weight:600}
+.primary:hover{background:#114f51}
+.primary:active{background:#0d4244}
+.danger{background:var(--danger);color:#fff;border-color:var(--danger);font-weight:700}
+.danger:hover{background:#8f1d17}
+.danger:active{background:#771813}
+.num{font-variant-numeric:tabular-nums}
+
+/* cabeçalho comum às telas do programa */
+header{display:flex;align-items:center;gap:28px;padding:10px 20px;background:#fff;border-bottom:1px solid var(--line);flex:none}
+h1{font-size:18px;font-weight:600;letter-spacing:-.3px;color:var(--ink)}
+nav{display:flex;gap:4px}
+nav a{padding:7px 12px;border-radius:6px;color:var(--muted);text-decoration:none;font-size:14px}
+nav a:hover{background:#edf4f3;color:var(--ink)}
+nav a[aria-current]{background:#e3efed;color:var(--ink);font-weight:600}
+.chip{margin-left:auto;font-size:13px;color:var(--muted)}
+.chip.sim{color:#6b4e00;background:#fff1c7;border-radius:5px;padding:5px 10px;font-weight:600}
+
+.avisos{flex:none}
+.aviso{padding:9px 20px;font-size:14px;border-bottom:1px solid var(--line);background:#fff1c7;color:#5c4300}
+.aviso.erro{background:#fde7e4;color:#7a1610;font-weight:600}
+
+/* começo: dados do paciente e protocolo */
+#inicio{max-width:980px;width:100%;margin:28px auto;padding:0 20px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:36px;align-items:start}
+#inicio h2{font-size:22px;font-weight:600;letter-spacing:-.4px;color:var(--ink);margin-bottom:18px}
+.campos{display:grid;grid-template-columns:repeat(6,1fr);gap:14px 12px}
+.c6{grid-column:span 6}.c3{grid-column:span 3}.c2{grid-column:span 2}
+.opcoes{display:flex;border:1px solid #c3cfd1;border-radius:6px;overflow:hidden;background:#fff}
+.opcoes label{flex:1;margin:0;text-align:center;padding:9px 6px;font-size:14px;color:var(--ink);cursor:pointer;border-left:1px solid #c3cfd1}
+.opcoes label:first-of-type{border-left:0}
+.opcoes input{position:absolute;opacity:0;width:0;height:0}
+.opcoes input:checked+label{background:#e3efed;font-weight:600}
+.opcoes input:focus-visible+label{outline:2px solid #188077;outline-offset:-2px}
+.opcoes input:disabled+label{color:#8b9a9e;background:#f4f6f6;cursor:default}
+.nota{font-size:13px;color:var(--muted);line-height:1.45;margin-top:6px}
+#comecar{margin-top:22px;padding:12px 22px;font-size:16px}
+#erro-inicio{color:#7a1610;font-size:14px;margin-top:12px;font-weight:600}
+#estagios-previa{width:100%;border-collapse:collapse;font-size:14px}
+#estagios-previa caption{text-align:left;font-size:13px;color:var(--muted);padding-bottom:8px}
+#estagios-previa th{font-weight:400;color:var(--muted);font-size:13px;text-align:right;padding:5px 0;border-bottom:1px solid var(--line)}
+#estagios-previa td{text-align:right;padding:6px 0;border-bottom:1px solid #e8eded}
+#estagios-previa th:first-child,#estagios-previa td:first-child{text-align:left}
+
+/* sala do exame */
+#sala{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 330px;grid-template-rows:auto auto minmax(0,1fr) auto}
+.acoes{grid-column:1/3;display:flex;align-items:center;gap:8px;padding:10px 20px;background:#fff;border-bottom:1px solid var(--line)}
+.acoes button{padding:11px 16px}
+#principal{min-width:170px;font-size:16px}
+.filtros{display:flex;gap:14px;margin-left:16px;font-size:13px;color:var(--muted)}
+.filtros label{display:flex;align-items:center;gap:6px;margin:0;cursor:pointer}
+.filtros input{width:auto}
+#parar{margin-left:auto;font-size:16px;padding:11px 26px;letter-spacing:.2px}
+#parar:disabled{background:#f4f6f6;color:#7c8b8f;border-color:var(--line);font-weight:400}
+#resumo-fim{font-size:15px;color:var(--ink)}
+a.botao{display:inline-block;border-radius:6px;padding:11px 16px;text-decoration:none;border:1px solid var(--primary)}
+
+/* linha do protocolo: um trecho por estágio, largura pelo tempo */
+.protocolo{grid-column:1/3;display:flex;gap:2px;padding:8px 20px;background:#fff;border-bottom:1px solid var(--line)}
+.protocolo div{position:relative;flex:1;min-width:0;padding:5px 8px;font-size:12px;color:var(--muted);background:#eef2f2;border-radius:3px;overflow:hidden;white-space:nowrap}
+.protocolo div b{position:relative;font-weight:400}
+.protocolo div i{position:absolute;inset:0 auto 0 0;background:#c9e3de;width:0}
+.protocolo .feito{background:#dbe9e7;color:#3d585c}
+.protocolo .agora{color:var(--ink);background:#e9f1f0;box-shadow:inset 0 0 0 1px var(--accent)}
+.protocolo .agora b{font-weight:700}
+
+.ecg{grid-column:1;grid-row:3;position:relative;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 0 6px 20px;min-height:0}
+.coluna{position:relative;min-width:0;min-height:0;border:1px solid var(--cm);border-radius:4px;overflow:hidden;
+ background-color:var(--paper);
+ background-image:linear-gradient(var(--cm) 1px,transparent 1px),linear-gradient(90deg,var(--cm) 1px,transparent 1px),linear-gradient(var(--mm) 1px,transparent 1px),linear-gradient(90deg,var(--mm) 1px,transparent 1px);
+ background-size:20px 20px,20px 20px,4px 4px,4px 4px}
+.coluna canvas{position:absolute;inset:0;width:100%;height:100%}
+.coluna span{position:absolute;left:6px;font-size:12px;font-weight:700;color:var(--ink);background:rgba(255,253,251,.85);padding:0 3px;border-radius:2px}
+.escala{position:absolute;right:8px;bottom:10px;font-size:11px;color:#6d5a57;background:rgba(255,253,251,.9);padding:1px 5px;border-radius:2px}
+#espera{position:absolute;inset:10px 0 6px 20px;display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--ink);background:rgba(255,253,251,.92);border-radius:4px}
+
+.medios{grid-column:1;grid-row:4;padding:4px 0 12px 20px}
+.medios h2{font-size:12px;font-weight:400;color:var(--muted);margin-bottom:5px}
+#medios{display:grid;grid-template-columns:repeat(12,1fr);gap:4px}
+#medios div{min-width:0;background:#fff;border:1px solid var(--line);border-radius:4px;padding:4px 5px 5px;font-size:12px;line-height:1.25}
+#medios canvas{display:block;width:100%;height:74px}
+#medios b{color:var(--ink)}
+#medios span{float:right}
+#medios .infra{border-color:#d08a84;background:#fdf1ef}
+#medios .infra span{font-weight:700;color:#7a1610}
+
+/* painel dos números */
+.painel{grid-column:2;grid-row:3/5;margin:10px 20px 12px 12px;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:auto;display:flex;flex-direction:column}
+.painel section{padding:12px 16px;border-bottom:1px solid var(--line)}
+.painel section:last-child{border-bottom:0;flex:1}
+.painel h2{font-size:13px;font-weight:400;color:var(--muted)}
+.fc{display:flex;align-items:baseline;gap:8px}
+#fc{font-size:64px;font-weight:700;line-height:1;color:var(--ink);letter-spacing:-2px}
+.fc small{font-size:15px;color:var(--muted)}
+#fc-tend{display:block;width:100%;height:34px;margin-top:6px}
+.linha{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:14px;margin-top:4px}
+.linha b{font-size:18px;color:var(--ink)}
+#fase{font-size:18px;font-weight:700;color:var(--ink)}
+#tempo{font-size:28px;font-weight:700;color:var(--ink);letter-spacing:-.5px}
+.pa{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;margin-top:8px}
+.pa input{font-size:18px;padding:7px 9px}
+#pedir-pa{margin-top:8px;padding:7px 10px;border-radius:5px;background:#fff1c7;color:#5c4300;font-size:14px;font-weight:600}
+#erro-pa{color:#7a1610;font-size:13px;margin-top:6px}
+.passo{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px}
+.passo button{padding:6px 12px}
+#pressoes{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+#pressoes th{font-weight:400;color:var(--muted);text-align:right;padding:3px 0;border-bottom:1px solid var(--line)}
+#pressoes td{text-align:right;padding:4px 0;border-bottom:1px solid #eef2f2}
+#pressoes th:first-child,#pressoes td:first-child{text-align:left}
+#registros{font-size:13px;color:var(--muted);margin-top:8px;line-height:1.45}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+ <h1>Exame</h1>
+ <nav aria-label="Telas do programa"><a href="/exame" aria-current="page">Exame</a><a href="/">Laudo</a><a id="pacs" target="_blank" rel="noopener noreferrer" hidden>PACS</a></nav>
+ <span class="chip" id="modo"></span>
+</header>
+<div class="avisos" aria-live="assertive">
+ <div class="aviso erro" id="sem-resposta" hidden>Sem resposta do programa. Se precisar parar, use a parada da própria esteira.</div>
+ <div class="aviso erro" id="erro" hidden></div>
+ <div class="aviso" id="congelado" hidden>A tela ficou sem falar com o programa e o protocolo esperou. A carga não subiu nesse intervalo.</div>
+ <div class="aviso" id="aviso" hidden></div>
+</div>
+
+<form id="inicio" hidden autocomplete="off">
+ <div>
+  <h2>Novo exame</h2>
+  <div class="campos">
+   <div class="c6"><label for="nome">Paciente</label><input id="nome" maxlength="80"></div>
+   <div class="c2"><label for="idade">Idade</label><input id="idade" type="number" min="1" max="120" inputmode="numeric" required></div>
+   <div class="c2"><label for="peso">Peso (kg)</label><input id="peso" type="number" min="1" max="400" step="0.1" inputmode="decimal"></div>
+   <div class="c2"><span class="rotulo">Sexo</span><div class="opcoes"><input type="radio" name="sexo" id="sexo-m" value="M" checked><label for="sexo-m">Masculino</label><input type="radio" name="sexo" id="sexo-f" value="F"><label for="sexo-f">Feminino</label></div></div>
+   <div class="c3"><label for="protocolo">Protocolo</label><select id="protocolo"></select></div>
+   <div class="c3"><label for="cond">Perfil para o VO2 (só no Bruce)</label><select id="cond"><option value="">Ativo</option><option>Sedentário</option><option>Cardiopata</option></select></div>
+   <div class="c6"><span class="rotulo">Aparelhos</span>
+    <div class="opcoes"><input type="radio" name="modo" id="modo-sim" value="1" checked><label for="modo-sim">Simulação, sem aparelhos</label><input type="radio" name="modo" id="modo-real" value=""><label for="modo-real">ECG e esteira de verdade</label></div>
+    <p class="nota" id="nota-modo"></p>
+   </div>
+  </div>
+  <button class="primary" id="comecar">Abrir o exame</button>
+  <p id="erro-inicio" role="alert" hidden></p>
+ </div>
+ <table id="estagios-previa"><caption></caption><thead><tr><th scope="col">Estágio</th><th scope="col">Até</th><th scope="col">km/h</th><th scope="col">%</th></tr></thead><tbody></tbody></table>
+</form>
+
+<main id="sala" hidden>
+ <div class="acoes">
+  <button class="primary" id="principal" type="button"></button>
+  <button id="proximo" type="button">Próximo estágio</button>
+  <button id="registrar" type="button">Registrar ECG</button>
+  <button id="encerrar" type="button">Encerrar</button>
+  <span id="resumo-fim" hidden></span>
+  <a class="botao primary" id="laudar" href="/" hidden>Fazer o laudo</a>
+  <button id="novo" type="button" hidden>Novo exame</button>
+  <div class="filtros" id="filtros"><label><input type="checkbox" id="f-rede" checked>Filtro de rede</label><label><input type="checkbox" id="f-musc" checked>Filtro muscular</label></div>
+  <button class="danger" id="parar" type="button">Parar esteira</button>
+ </div>
+ <div class="protocolo" id="protocolo-linha" aria-label="Estágios do protocolo"></div>
+ <div class="ecg">
+  <div class="coluna" id="col-a"><canvas></canvas></div>
+  <div class="coluna" id="col-b"><canvas></canvas><div class="escala">25 mm/s · 10 mm/mV · 1 mm = 4 pontos da tela</div></div>
+  <div id="espera" hidden>Calibrando o ECG…</div>
+ </div>
+ <aside class="painel" aria-label="Números do exame">
+  <section>
+   <h2>Frequência cardíaca</h2>
+   <div class="fc"><span id="fc" class="num">–</span><small>bpm</small></div>
+   <canvas id="fc-tend" aria-hidden="true"></canvas>
+   <div class="linha"><span id="fc-pct"></span><span id="fc-max"></span></div>
+  </section>
+  <section>
+   <div class="linha"><span id="fase"></span><span id="tempo" class="num"></span></div>
+   <div class="linha"><span id="estagio"></span><span id="troca" class="num"></span></div>
+  </section>
+  <section>
+   <h2>Esteira</h2>
+   <div class="linha"><span><b id="kmh" class="num">0,0</b> km/h</span><span><b id="pct" class="num">0</b> %</span><span><b id="met" class="num">–</b> MET</span></div>
+   <div class="passo" id="passo-rec" hidden><span>Velocidade na recuperação</span><button type="button" id="menos" aria-label="Diminuir 0,5 km/h">−</button><button type="button" id="mais" aria-label="Aumentar 0,5 km/h">+</button></div>
+   <p class="nota" id="sem-esteira" hidden>Sem porta da esteira em ergocdb.ini: o exame segue sem comandar a esteira.</p>
+  </section>
+  <section>
+   <h2>Pressão arterial</h2>
+   <div id="pedir-pa" hidden></div>
+   <form class="pa" id="form-pa" autocomplete="off">
+    <div><label for="pas">Sistólica</label><input id="pas" class="num" type="number" min="40" max="320" inputmode="numeric" required></div>
+    <div><label for="pad">Diastólica</label><input id="pad" class="num" type="number" min="20" max="200" inputmode="numeric" required></div>
+    <button>Anotar</button>
+   </form>
+   <p id="erro-pa" role="alert" hidden></p>
+   <table id="pressoes" hidden><thead><tr><th scope="col">Momento</th><th scope="col">PA</th><th scope="col">FC</th><th scope="col">DP</th></tr></thead><tbody></tbody></table>
+   <p id="registros"></p>
+  </section>
+ </aside>
+ <div class="medios">
+  <h2>Batimento médio de 16 batimentos · ST em mm · marcas nos pontos fixos a partir do R: base −57 ms, J +60 ms, ST +140 ms</h2>
+  <div id="medios"></div>
+ </div>
+</main>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const DERIV = ['I', 'II', 'III', 'aVR', 'aVL', 'aVF', 'V1', 'V2', 'V3', 'V4', 'V5', 'V6'];
+const PX_S = 100, PX_MV = 40, POR_MV = 200, HZ = 300;  // 1 mm = 4 px: 25 mm/s e 10 mm/mV
+const FASES = {preparo: 'Preparando', repouso: 'Repouso', esforco: 'Esforço', recuperacao: 'Recuperação', fim: 'Encerrado'};
+const NOME_PRINCIPAL = {repouso: 'Iniciar esforço', esforco: 'Recuperação', recuperacao: 'Encerrar exame'};
+let cfg = {}, e = null, n = 0, vMedia = -1, fila = [], falhas = 0, querNovo = false, armado = 0, exameVisto = '';
+
+const br = (v, casas) => Number(v).toFixed(casas).replace('.', ',');
+const relogio = s => { s = Math.max(0, Math.floor(s)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+const sinal = v => (v > 0 ? '+' : v < 0 ? '−' : '') + br(Math.abs(v), 1);
+
+async function api(url, opt) {
+ let r, d = null;
+ try { r = await fetch(url, opt); } catch (err) { throw Error('O programa não respondeu.'); }
+ try { d = await r.json(); } catch (err) {}
+ if (!r.ok || d === null) throw Error(d && d.erro || 'Resposta inesperada do programa.');
+ return d;
+}
+const post = body => ({method: 'POST', headers: {'X-Ergo': '1', 'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+async function cmd(nome, mais) {
+ try { await api('/api/vivo', post(Object.assign({cmd: nome}, mais))); return true; }
+ catch (err) { mostrar('erro', err.message); return false; }
+}
+function mostrar(id, texto) { $(id).textContent = texto || ''; $(id).hidden = !texto; }
+
+/* ---- começo ---- */
+function previa() {
+ const nome = $('protocolo').value, tb = $('estagios-previa');
+ tb.caption.textContent = nome ? 'Estágios do ' + nome + ', como vêm de fábrica no ErgoPC' : '';
+ tb.tBodies[0].replaceChildren();
+ (cfg.estagios && cfg.estagios[nome] || []).forEach((s, i) => {
+  const tr = tb.tBodies[0].insertRow();
+  [i + 1, relogio(s[0]), br(s[1], 1), br(s[2], 1)].forEach(v => { const td = tr.insertCell(); td.textContent = v; td.className = 'num'; });
+ });
+}
+function notaModo() {
+ const real = $('modo-real').checked;
+ $('nota-modo').textContent = real
+  ? 'Comanda o ECG USB' + (cfg.esteira ? ' e a esteira em ' + cfg.esteira : '; sem porta de esteira em ergocdb.ini, a esteira não é comandada') + '. Este modo ainda não foi validado nos aparelhos: antes de paciente, faça o teste de bancada.'
+  : 'Traçado sintético e esteira de mentira, para conhecer a tela. Nada é gravado.';
+}
+$('protocolo').onchange = previa;
+$('modo-sim').onchange = $('modo-real').onchange = notaModo;
+$('inicio').onsubmit = async ev => {
+ ev.preventDefault();
+ const b = $('comecar');
+ b.disabled = true; b.textContent = 'Abrindo…'; mostrar('erro-inicio', '');
+ try {
+  await api('/api/vivo', post({cmd: 'novo', simulado: $('modo-sim').checked, protocolo: $('protocolo').value,
+   paciente: {nome: $('nome').value, idade: $('idade').value, peso: $('peso').value, sexo: $('sexo-f').checked ? 'F' : 'M', condicionamento: $('cond').value}}));
+  querNovo = false; n = 0; vMedia = -1; fila = [];
+ } catch (err) { mostrar('erro-inicio', 'O exame não abriu. ' + err.message); }
+ b.disabled = false; b.textContent = 'Abrir o exame';
+};
+
+/* ---- ECG correndo: duas colunas, o traço novo apaga o velho à frente ---- */
+const colunas = ['col-a', 'col-b'].map((id, c) => ({el: $(id), cv: $(id).querySelector('canvas'), deriv: DERIV.slice(c * 6, c * 6 + 6), antes: null}));
+let pos = 0, porVolta = 1;
+function armarTela() {
+ const dpr = window.devicePixelRatio || 1;
+ for (const c of colunas) {
+  c.w = c.el.clientWidth; c.h = c.el.clientHeight;
+  c.cv.width = Math.round(c.w * dpr); c.cv.height = Math.round(c.h * dpr);
+  c.g = c.cv.getContext('2d'); c.g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.g.lineWidth = 1.3; c.g.lineJoin = 'round'; c.g.strokeStyle = '#10262b';
+  c.antes = null;
+  c.el.querySelectorAll('span').forEach(s => s.remove());
+  c.deriv.forEach((d, i) => { const s = document.createElement('span'); s.textContent = d; s.style.top = (i * c.h / 6 + 3) + 'px'; c.el.append(s); });
+ }
+ porVolta = Math.max(1, Math.floor(colunas[0].w * HZ / PX_S)); pos = 0;
+}
+function tracar(amostra) {
+ const x = (pos % porVolta) * PX_S / HZ;
+ colunas.forEach((c, ci) => {
+  const g = c.g, alto = c.h / 6, ys = c.deriv.map((d, i) => (i + .5) * alto - amostra[ci * 6 + i] / POR_MV * PX_MV);
+  g.clearRect(x + 1, 0, 18, c.h);
+  if (x > 0 && c.antes) {
+   g.beginPath();
+   ys.forEach((y, i) => { g.moveTo(x - PX_S / HZ, c.antes[i]); g.lineTo(x, y); });
+   g.stroke();
+  }
+  c.antes = ys;
+ });
+ pos++;
+}
+let tAntes = performance.now(), devido = 0;
+function quadro(t) {
+ const dt = Math.min(.25, (t - tAntes) / 1000); tAntes = t;
+ // anda no ritmo do ECG; acelera um pouco se acumulou, segura se está para faltar
+ devido += dt * HZ * (fila.length > 240 ? 1.5 : fila.length < 45 ? .85 : 1);
+ let k = Math.min(fila.length, Math.floor(devido)); devido -= Math.floor(devido);
+ if (fila.length > 900) k = fila.length - 90;
+ while (k-- > 0) tracar(fila.shift());
+ requestAnimationFrame(quadro);
+}
+window.addEventListener('resize', () => { if (!$('sala').hidden) armarTela(); });
+
+/* ---- batimento médio ---- */
+function armarMedios() {
+ $('medios').replaceChildren(...DERIV.map(d => {
+  const div = document.createElement('div'), cv = document.createElement('canvas'), b = document.createElement('b'), s = document.createElement('span');
+  b.textContent = d; s.className = 'num'; s.id = 'st-' + d; cv.id = 'med-' + d; div.id = 'cel-' + d; div.append(cv, b, s); return div;
+ }));
+}
+function desenharMedios(media, pontos, st) {
+ const dpr = window.devicePixelRatio || 1;
+ for (const d of DERIV) {
+  const cv = $('med-' + d), w = cv.clientWidth, h = cv.clientHeight, g = cv.getContext('2d'), m = media[d] || [], med = st[d];
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (!m.length) continue;
+  const r = med ? med[3] : Math.round(m.length * .4), base = med ? m[r + pontos[0]] : 0, passo = PX_S / HZ, x0 = w * .42 - r * passo;
+  const acima = Math.max(...m) - base, abaixo = base - Math.min(...m), y0 = h / 2 + (acima - abaixo) / 2 / POR_MV * PX_MV;
+  const y = v => y0 - (v - base) / POR_MV * PX_MV;
+  if (med) {  // onde o programa mediu: linha de base, J e ST
+   g.strokeStyle = '#156363'; g.lineWidth = 1;
+   pontos.forEach(p => { const x = Math.round(x0 + (r + p) * passo) + .5; g.beginPath(); g.moveTo(x, y(m[r + p]) - 7); g.lineTo(x, y(m[r + p]) + 7); g.stroke(); });
+  }
+  g.strokeStyle = '#10262b'; g.lineWidth = 1.3; g.lineJoin = 'round'; g.beginPath();
+  m.forEach((v, i) => i ? g.lineTo(x0 + i * passo, y(v)) : g.moveTo(x0, y(v)));
+  g.stroke();
+ }
+}
+function numerosST(st) {
+ for (const d of DERIV) {
+  const med = st[d], mm = med ? med[1] * 10 : null, infra = mm !== null && mm <= -1 && d !== 'aVR';
+  $('st-' + d).textContent = mm === null ? '' : sinal(mm);
+  $('cel-' + d).className = infra ? 'infra' : '';
+  $('cel-' + d).title = med ? d + ': J ' + sinal(med[0] * 10) + ' mm, ST ' + sinal(mm) + ' mm, inclinação ' + sinal(med[2]) + ' mV/s' : '';
+ }
+}
+
+/* ---- números ---- */
+function tendencia(pontos) {
+ const cv = $('fc-tend'), dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight, g = cv.getContext('2d');
+ cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+ const p = pontos.filter(q => q[1] > 0);
+ if (p.length < 2) return;
+ const t1 = Math.max(120, p[p.length - 1][0]), lo = Math.min(...p.map(q => q[1])) - 5, hi = Math.max(...p.map(q => q[1])) + 5;
+ g.strokeStyle = '#156363'; g.lineWidth = 1.5; g.lineJoin = 'round'; g.beginPath();
+ p.forEach((q, i) => { const x = q[0] / t1 * (w - 2) + 1, y = h - 2 - (q[1] - lo) / (hi - lo) * (h - 4); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+ g.stroke();
+}
+function linhaProtocolo() {
+ const dur = e.estagios.map((s, i) => s[0] - (i ? e.estagios[i - 1][0] : 0));
+ $('protocolo-linha').replaceChildren(...e.estagios.map((s, i) => {
+  const div = document.createElement('div'), fundo = document.createElement('i'), b = document.createElement('b');
+  div.style.flexGrow = dur[i]; b.textContent = (i + 1) + ' · ' + br(s[1], 1) + ' km/h · ' + br(s[2], s[2] % 1 ? 1 : 0) + ' %';
+  div.title = 'Estágio ' + (i + 1) + ', até ' + relogio(s[0]); div.append(fundo, b); return div;
+ }));
+}
+function aplicar(novo) {
+ const antes = e; e = novo; falhas = 0; $('sem-resposta').hidden = true;
+ const aberto = e.fase !== 'nenhum', fase = e.fase;
+ $('inicio').hidden = aberto && !querNovo; $('sala').hidden = !aberto || querNovo;
+ $('modo').textContent = !aberto || querNovo ? '' : e.simulado ? 'Simulação: traçado sintético, sem aparelhos' : 'ECG e esteira de verdade';
+ $('modo').className = 'chip' + (aberto && !querNovo && e.simulado ? ' sim' : '');
+ if (!aberto || querNovo) { mostrar('erro', ''); mostrar('aviso', ''); $('congelado').hidden = true; return; }
+
+ const id = e.paciente.nome + '|' + e.protocolo + '|' + e.estagios.length + '|' + e.simulado;
+ if (!antes || antes.fase === 'nenhum' || id !== exameVisto || (antes.fase === 'fim' && fase !== 'fim') || !colunas[0].g) {
+  exameVisto = id; armarTela(); armarMedios(); linhaProtocolo(); vMedia = -1;
+  document.title = (e.paciente.nome || 'Exame') + ' · ErgoCDB';
+ }
+ // traçado novo para a fila
+ const k = e.ecg.I ? e.ecg.I.length : 0;
+ for (let i = 0; i < k; i++) fila.push(DERIV.map(d => e.ecg[d][i]));
+ n = e.n;
+ if (e.media) { vMedia = e.v_media; desenharMedios(e.media, e.pontos || [0, 0, 0], e.st); }
+ numerosST(e.st);
+
+ mostrar('erro', e.erro); mostrar('aviso', e.aviso); $('congelado').hidden = !e.congelado;
+ $('espera').hidden = fase !== 'preparo';
+ $('fc').textContent = e.fc || '–';
+ $('fc-pct').textContent = e.fc && e.fc_prev ? Math.round(e.fc / e.fc_prev * 100) + ' % da máxima prevista (' + e.fc_prev + ')' : '';
+ $('fc-max').textContent = e.fc_max ? 'máx. ' + e.fc_max : '';
+ tendencia(e.tendencia);
+ $('fase').textContent = FASES[fase];
+ $('tempo').textContent = fase === 'fim' ? relogio(e.duracao) : fase === 'preparo' ? '' : relogio(e.t);
+ $('estagio').textContent = fase === 'esforco' ? 'Estágio ' + (e.estagio + 1) + ' de ' + e.estagios.length
+  : fase === 'recuperacao' ? 'Esforço durou ' + relogio(e.duracao) : fase === 'fim' ? 'Duração do esforço' : '';
+ $('troca').textContent = fase === 'esforco' ? 'troca em ' + relogio(e.falta) : '';
+ $('kmh').textContent = br(e.kmh, 1); $('pct').textContent = br(e.pct, e.pct % 1 ? 1 : 0);
+ $('met').textContent = fase === 'esforco' ? br(e.met, 1) : e.met_max ? br(e.met_max, 1) : '–';
+ $('sem-esteira').hidden = e.esteira || fase === 'fim';
+ $('passo-rec').hidden = !(fase === 'recuperacao' && e.esteira && !e.esteira_parada);
+
+ // linha do protocolo
+ [...$('protocolo-linha').children].forEach((div, i) => {
+  const agora = fase === 'esforco' && i === e.estagio, feito = fase !== 'repouso' && fase !== 'preparo' && (i < e.estagio || (fase !== 'esforco' && i <= e.estagio && e.duracao > 0));
+  div.className = agora ? 'agora' : feito ? 'feito' : '';
+  const dur = e.estagios[i][0] - (i ? e.estagios[i - 1][0] : 0);
+  div.firstChild.style.width = agora ? Math.min(100, e.t_estagio / dur * 100) + '%' : '0';
+ });
+
+ // botões conforme a fase
+ const vivo = fase === 'repouso' || fase === 'esforco' || fase === 'recuperacao';
+ const p = $('principal');
+ p.hidden = !vivo;
+ if (vivo && !(fase === 'recuperacao' && armado > Date.now())) p.textContent = NOME_PRINCIPAL[fase];
+ $('proximo').hidden = fase !== 'esforco';
+ $('registrar').hidden = !vivo;
+ $('encerrar').hidden = fase !== 'repouso' && fase !== 'esforco';
+ if (!(armado > Date.now())) $('encerrar').textContent = 'Encerrar';
+ $('filtros').hidden = !vivo;
+ $('f-rede').checked = e.rede; $('f-musc').checked = e.muscular;
+ $('parar').hidden = !e.esteira && !e.esteira_parada || fase === 'fim';
+ $('parar').disabled = e.esteira_parada; $('parar').textContent = e.esteira_parada ? 'Esteira parada' : 'Parar esteira';
+ for (const idb of ['resumo-fim', 'laudar', 'novo']) $(idb).hidden = fase !== 'fim';
+ if (fase === 'fim') {
+  const pico = e.pressoes.filter(x => x.fase !== 'repouso').sort((a, b) => b.pas - a.pas)[0];
+  $('resumo-fim').textContent = 'Exame encerrado · esforço ' + relogio(e.duracao) + ' · FC máx. ' + e.fc_max
+   + (e.fc_prev ? ' (' + Math.round(e.fc_max / e.fc_prev * 100) + ' %)' : '') + (pico ? ' · PA máx. ' + pico.pas + '/' + pico.pad : '') + ' · ' + br(e.met_max, 1) + ' MET';
+ }
+
+ // pressão e registros
+ $('form-pa').hidden = !vivo;
+ mostrar('pedir-pa', e.pedir_pa ? 'Medir a pressão: o estágio troca em ' + relogio(e.falta) : '');
+ $('pressoes').hidden = !e.pressoes.length;
+ $('pressoes').tBodies[0].replaceChildren(...e.pressoes.slice().reverse().map(x => {
+  const tr = document.createElement('tr');
+  [x.estagio + ' ' + relogio(x.t), x.pas + '/' + x.pad, x.fc || '–', x.dp || '–'].forEach(v => { const td = document.createElement('td'); td.textContent = v; td.className = 'num'; tr.append(td); });
+  return tr;
+ }));
+ const reg = e.registros[e.registros.length - 1];
+ $('registros').textContent = reg ? e.registros.length + (e.registros.length > 1 ? ' registros de ECG. Último: ' : ' registro de ECG: ') + reg.motivo + ', ' + reg.estagio.toLowerCase() + ' ' + relogio(reg.t) + ', FC ' + reg.fc + '.' : '';
+}
+
+async function consultar() {
+ try { aplicar(await api('/api/vivo?desde=' + n + '&media=' + vMedia)); }
+ catch (err) { if (++falhas >= 8) $('sem-resposta').hidden = false; }
+ setTimeout(consultar, e && e.fase !== 'nenhum' && e.fase !== 'fim' ? 200 : 1000);
+}
+
+/* ---- comandos ---- */
+function confirmarEncerrar(botao, texto) {  // dois toques em 4 s, sem janela por cima do traçado
+ if (armado > Date.now()) { armado = 0; cmd('encerrar'); return; }
+ armado = Date.now() + 4000; botao.textContent = texto;
+ setTimeout(() => { if (armado && armado <= Date.now()) armado = 0; }, 4100);
+}
+$('principal').onclick = () => {
+ if (e.fase === 'repouso') cmd('esforco');
+ else if (e.fase === 'esforco') cmd('recuperacao');
+ else if (e.fase === 'recuperacao') confirmarEncerrar($('principal'), 'Toque de novo: encerrar');
+};
+$('encerrar').onclick = () => confirmarEncerrar($('encerrar'), 'Toque de novo: encerrar');
+$('proximo').onclick = () => cmd('proximo');
+$('registrar').onclick = () => cmd('registrar');
+$('parar').onclick = () => cmd('parar_esteira');
+$('menos').onclick = () => cmd('velocidade', {kmh: Math.max(0, e.alvo_kmh - .5)});
+$('mais').onclick = () => cmd('velocidade', {kmh: e.alvo_kmh + .5});
+$('f-rede').onchange = $('f-musc').onchange = () => cmd('filtros', {rede: $('f-rede').checked, muscular: $('f-musc').checked});
+$('novo').onclick = () => { querNovo = true; aplicar(e); $('nome').focus(); };
+$('form-pa').onsubmit = async ev => {
+ ev.preventDefault(); mostrar('erro-pa', '');
+ try { await api('/api/vivo', post({cmd: 'pressao', pas: $('pas').value, pad: $('pad').value})); $('pas').value = $('pad').value = ''; }
+ catch (err) { mostrar('erro-pa', err.message); }
+};
+
+(async () => {
+ try { cfg = await api('/api/config'); } catch (err) { $('sem-resposta').hidden = false; }
+ $('protocolo').replaceChildren(...Object.keys(cfg.estagios || {}).map(p => new Option(p)));
+ if (/^https?:\/\//.test(cfg.pacs || '')) { $('pacs').href = cfg.pacs; $('pacs').hidden = false; }
+ if (cfg.windows === false) { $('modo-real').disabled = true; $('modo-real').nextElementSibling.title = 'O ECG USB só abre no Windows.'; }
+ previa(); notaModo();
+ requestAnimationFrame(quadro);
+ consultar();
+})();
+</script>
+</body>
+</html>

@@ -5,3 +5,4 @@ dist/
 ergocdb.ini
 *.fdb
 *.FDB
+exames/

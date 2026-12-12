@@ -14,6 +14,13 @@
 ; Login e senha não ficam aqui nem no programa: o navegador do PC do exame guarda no primeiro acesso.
 ; pacs = http://
 
+[aparelhos]
+; Só para o exame feito por este programa (ainda em validação). O ECG USB é achado sozinho.
+; Porta serial da esteira Inbramed KT (Gerenciador de Dispositivos). Sem esta linha o exame roda sem comandar a esteira.
+; esteira = COM3
+; Pasta onde ficam os exames feitos aqui (traçado, registros e laudo). Sem esta linha: pasta "exames" ao lado do programa.
+; exames = C:\ErgoCDB\exames
+
 [servidor]
 ; porta = 8765
 ; abrir_navegador = nao

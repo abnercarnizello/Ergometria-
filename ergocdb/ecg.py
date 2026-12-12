@@ -1,11 +1,12 @@
 """ECG USB da Micromed (VID 14E6, PID 0004) pela SiUSBXp.dll, do jeito que o ErgoPC 13 faz (docs/protocolos.md).
 
 NUNCA TESTADO NO APARELHO. Sem calibrar, as amostras saem cruas (12 bits, zero no meio da escala). Depois de
-calibrar(), saem em unidades de 5 µV (200 por mV), como no ErgoPC (docs/ecg-escala-filtros.md). A detecção de QRS e as
-medidas de ST do ErgoPC ainda não foram lidas, então isto ainda não serve para medir ST nem para laudo.
+calibrar(), saem em unidades de 5 µV (200 por mV), como no ErgoPC (docs/ecg-escala-filtros.md). QRS, FC e ST ficam em medidas.py.
 """
+import collections
 import ctypes
 import ntpath
+import operator
 import os
 import time
 
@@ -223,27 +224,49 @@ _MUSCULAR = {600: ((8, 7, 6, 5), (0, 524288, -262144, 0, -524288, -524288, 0, -2
              300: ((4, 4, 3, 1), (5947, -46004, 140685, 350301, -713074, -713074, 350301, 140685, -46004, 5947))}
 
 
-def filtro_rede(x, rede=60, hz=HZ):
+class FiltroRede:
     """Rede elétrica e linha de base num filtro só, como no ErgoPC: corta abaixo de ~1,1 Hz e em 60 (ou 50) Hz e harmônicas.
 
-    Atrasa o sinal em 416,7 ms (60 Hz) ou 500 ms (50 Hz). A saída tem o tamanho da entrada; o primeiro segundo ainda está assentando.
+    Uma amostra por chamada. Atrasa o sinal em 416,7 ms (60 Hz) ou 500 ms (50 Hz); o primeiro segundo ainda está assentando.
     O ErgoPC a 600 e 60 Hz erra o índice de um coeficiente (0x4a3413); aqui está o filtro simétrico que ele pretendia.
     """
-    metade, centro = _REDE[rede]
-    coefs, passo = metade + [centro] + metade[::-1], hz // rede
-    primeiro = 0 if rede == 60 else passo
-    return [_div(sum(c * x[i - primeiro - k * passo] for k, c in enumerate(coefs) if i - primeiro - k * passo >= 0) >> 16, 16)
-            for i in range(len(x))]
+
+    def __init__(self, rede=60, hz=HZ):
+        metade, centro = _REDE[rede]
+        self.coefs, self.passo = metade + [centro] + metade[::-1], hz // rede
+        self.primeiro = 0 if rede == 60 else self.passo
+        self.x = [0] * (self.primeiro + (len(self.coefs) - 1) * self.passo + 1)  # a mais nova na frente
+
+    def __call__(self, v):
+        self.x.insert(0, v)
+        self.x.pop()
+        return _div(sum(map(operator.mul, self.coefs, self.x[self.primeiro::self.passo])) >> 16, 16)
+
+
+class FiltroMuscular:
+    """Passa-baixa do ErgoPC (~36 Hz a 600 Hz): quatro médias móveis em cascata e um FIR de 10 pontos. Uma amostra por chamada."""
+
+    def __init__(self, hz=HZ):
+        tamanhos, self.coefs = _MUSCULAR[hz]
+        self.medias = [[collections.deque([0] * n, n), n, 0] for n in tamanhos]  # janela, tamanho, soma
+        self.s = [0] * len(self.coefs)
+
+    def __call__(self, v):
+        for m in self.medias:
+            janela, n, _ = m
+            m[2] += _div((v - janela[0]) << 16, n)
+            janela.append(v)
+            v = _div(m[2], 65536)
+        self.s.insert(0, v)
+        self.s.pop()
+        return _div(-sum(map(operator.mul, self.coefs, self.s)), 1 << 19)
+
+
+def filtro_rede(x, rede=60, hz=HZ):
+    """FiltroRede numa lista inteira. A saída tem o tamanho da entrada."""
+    return list(map(FiltroRede(rede, hz), x))
 
 
 def filtro_muscular(x, hz=HZ):
-    """Passa-baixa do ErgoPC (~36 Hz a 600 Hz): quatro médias móveis em cascata e um FIR de 10 pontos."""
-    tamanhos, coefs = _MUSCULAR[hz]
-    sinal = list(x)
-    for n in tamanhos:
-        soma, saida = 0, []
-        for i, v in enumerate(sinal):
-            soma += _div((v - (sinal[i - n] if i >= n else 0)) << 16, n)
-            saida.append(_div(soma, 65536))
-        sinal = saida
-    return [_div(-sum(c * sinal[i - k] for k, c in enumerate(coefs) if i >= k), 1 << 19) for i in range(len(sinal))]
+    """FiltroMuscular numa lista inteira."""
+    return list(map(FiltroMuscular(hz), x))

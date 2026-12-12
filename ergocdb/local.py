@@ -103,6 +103,8 @@ def configurar(ini):
         'senha': ini.get('ergopc.senha') or 'masterkey',
         'fbclient': achar_fbclient(ini, exe),
         'pacs': ini.get('sistemas.pacs') or PACS,
+        'esteira': ini.get('aparelhos.esteira') or '',  # porta serial da esteira; vazio: o exame roda sem comandar esteira
+        'exames': ini.get('aparelhos.exames') or '',    # pasta dos exames feitos aqui; vazio: "exames" ao lado do programa
         'porta': int(ini.get('servidor.porta') or PORTA),
         'abrir': (ini.get('servidor.abrir_navegador') or 'sim').lower() in ('sim', 's', '1'),
     }
