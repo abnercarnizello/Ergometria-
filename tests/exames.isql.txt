@@ -1,0 +1,53 @@
+
+NUMEROEXAME                     103
+DATA                            2026-12-12
+HORA                            10:02:00.0000
+NOME                            PACIENTE SEM ERGOMETRIA
+IDADE                           <null>
+PROTOCOLO                       <null>
+DURACAODAPROVA                  <null>
+FCMAXAVAL                       <null>
+FCMAXPREV                       <null>
+FCPREESF                        <null>
+PSPREESF                        <null>
+PDPREESF                        <null>
+PSMAX                           <null>
+PDMAX                           <null>
+METMAXAVAL                      <null>
+VO2MAX                          <null>
+
+NUMEROEXAME                     102
+DATA                            2026-12-12
+HORA                            08:15:30.0000
+NOME                            PACIENTE TESTE DOIS
+IDADE                           51
+PROTOCOLO                       Ellestad
+DURACAODAPROVA                  00:07:45.0000
+FCMAXAVAL                       172
+FCMAXPREV                       169
+FCPREESF                        80
+PSPREESF                        120
+PDPREESF                        75
+PSMAX                           175
+PDMAX                           80
+METMAXAVAL                      12.35000000000000
+VO2MAX                          43.20000000000000
+
+NUMEROEXAME                     101
+DATA                            2026-12-11
+HORA                            09:41:00.0000
+NOME                            PACIENTE TESTE UM
+IDADE                           66
+PROTOCOLO                       Bruce
+DURACAODAPROVA                  00:09:12.0000
+FCMAXAVAL                       141
+FCMAXPREV                       154
+FCPREESF                        68
+PSPREESF                        130
+PDPREESF                        80
+PSMAX                           190
+PDMAX                           85
+METMAXAVAL                      10.10000000000000
+VO2MAX                          35.40000000000000
+
+
