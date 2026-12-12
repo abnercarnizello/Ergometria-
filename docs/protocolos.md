@@ -14,7 +14,7 @@ O que virou código: `ergocdb/esteira.py` (família KT, item 1a) e `ergocdb/ecg.
 |---|---|---|
 | 1a. Esteira KT 10/12/16, ATL, SATL (Inbramed) | Porta, quadro, escalas, rampa, parada: lidos | Alta no que foi lido; semântica do lado da esteira não verificável |
 | 1b. Outros modelos (EG700X, Trackmaster, Centurion, RT300, KR-320, C300) | Baud/paridade, limites, temporizadores, endereços das rotinas; quadros só em parte | Média (parâmetros) / baixa (quadros) |
-| 2. ECG USB Micromed (SiUSBXp) | Abertura, linha, reset, comandos de 1 letra, quadro, canais, derivações, 600 Hz, 12 bits | Alta na estrutura; significado de várias letras e mV/unidade não recuperados |
+| 2. ECG USB Micromed (SiUSBXp) | Abertura, linha, reset, comandos de 1 letra, quadro, canais, derivações, 600 Hz, 12 bits | Alta na estrutura. Escala, calibração, filtros e mapa dos comandos: lidos depois, em [ecg-escala-filtros.md](ecg-escala-filtros.md) |
 | 3. Blobs do banco e `.erg` | Só nomes de campos e pistas (13 canais int16) | Baixa: layout byte a byte não lido |
 | 4. Tango+ | Porta e comandos ASCII lidos | Alta nos comandos; resposta só em parte |
 
@@ -116,8 +116,9 @@ Classe `TEletro` (`TEletro.cpp`, código ≈0x46b000–0x4718d4). Transporte abs
 - `O` inicia e `P` encerra o envio; `I`/`E` são testes de eco; `J`/`K` aceleram a recuperação de linha de base na saturação; `B`/`A` ligam/desligam um modo de teste/bloqueio.
 - Significado dos argumentos de `SI_SetFlowControl` (pulso de RTS+DTR = reset do aparelho) e `0x0800` = 8N1: pela documentação pública da SiLabs, não conferida aqui.
 
-**NÃO recuperado**
-- Unidades por mV (ganho real do front-end) e rotina de calibração (0x46d60c lida só no início). Filtros: há um objeto de filtro por canal (`[this+0x440+4c]`, chamada virtual em 0x46e8d7) e um segundo estágio opcional (0x4ab128); coeficientes não lidos. Significado de `S U Z C F G L`. Ordem e presença do canal 2 no quadro. Parser da variante serial.
+**Lido depois** (em [ecg-escala-filtros.md](ecg-escala-filtros.md)): a calibração inteira (0x46d60c), a escala de 200 unidades por mV, os dois filtros com os coeficientes e o ponto de envio de cada comando de uma letra.
+
+**NÃO recuperado**: o que o aparelho faz por dentro com `S Z C U F G J K L` (não está no executável; só a bancada mostra). Parser da variante serial (0x46dff8), que o CDB não usa.
 
 ---
 
@@ -127,7 +128,7 @@ Classe `TEletro` (`TEletro.cpp`, código ≈0x46b000–0x4718d4). Transporte abs
 
 **INFERIDO**: os 13 blobs por linha correspondem aos 13 buffers int16 do item 2 (mesma contagem; leitor 0x46d3dc usa `movsx word`), a 600 Hz no USB.
 
-**NÃO recuperado**: layout byte a byte de qualquer blob, cabeçalho e conteúdo do `.erg`, e se há compressão. Rotinas de gravação não foram localizadas. Um exame de teste sem paciente real resolveria por inspeção direta do blob.
+**Lido depois** (em [formato-gravado.md](formato-gravado.md)): os blobs são int16, int32 ou float32 crus, sem cabeçalho e sem compressão, com tamanhos fixos pela frequência; o `.erg` é texto UTF-16 com os blobs embutidos. Nada conferido contra um exame gravado.
 
 ---
 
@@ -139,3 +140,26 @@ Classe `TEletro` (`TEletro.cpp`, código ≈0x46b000–0x4718d4). Transporte abs
 - Resposta (`pSerialRxChar` 0x659838): lida por `ReadBuf`, separada em linhas por 0x0A, com campos numerados 1–4; compara com `INITR\n\r00000\n\r00000\n\r00000\n\r` e `0000T`.
 
 **INFERIDO**: campos = sistólica, diastólica, FC. **NÃO recuperado**: posição exata de cada campo e códigos de erro. Conferir no aparelho se a paridade par é a que ele está usando.
+
+---
+
+## 5. O que falta, e por onde sai
+
+Estado em 12/12/2026. Tudo o que está nos três documentos saiu por desmontagem direta; o descompilador (Ghidra, pelo REA) ainda não rodou neste executável.
+
+**Para o descompilador** (lógica longa, ruim de seguir instrução a instrução). É o que a tela do exame precisa:
+
+1. Detecção de QRS e cálculo da FC: `TEletro`, do fim de quadro `0x46eb34` em diante; a FC fica em `[this+0x404]`.
+2. Batimento médio: como `[this+0x74+4c]` é montado e alinhado, a sentinela 10000, e de onde saem os índices de linha de base, ponto J e J+X (`[this+0xb0]`, `[0xb4]`, `[0xb8]`).
+3. Medidas de ST: rotina `0x4700d0`–`0x47038b` (os nomes dos quatro campos foram inferidos, não confirmados).
+4. Máquina de estados do exame e protocolos (Bruce, Ellestad e os demais): o formulário principal (`FormActivate 0x4b7468`, início `0x4e322c`, relógio `0x4cbeec`, estado em `[obj+0xb64]`, valores 0x1e e 0x28 vistos); onde ficam os estágios (tempo, velocidade, inclinação) e como a troca de estágio chama a esteira.
+5. Leitores do que foi gravado: `0x455653` (impressão; como deduz o comprimento de `REGISTROS.Amostras`) e `0x46c26f` (Sensibilidade e Cores). Valores válidos de `TipoRegistro` e `Fase`.
+6. `.erg`: bytes das quebras de linha (constantes em `0x4afca8`), saltos `0x4b3c88` e `0x4b3cf8`, regra de campos da versão 2.0 (`0x4b32ef`) e a renumeração na importação (`0x4b4ffc`).
+7. Resposta do Tango+ (posição dos campos e códigos de erro).
+
+**Não sai do executável, só da bancada ou do PC do exame:**
+
+- O que o aparelho de ECG faz com `S Z C U F G J K L`, a polaridade do traçado e se o canal auxiliar vem mesmo no quadro.
+- Se a esteira obedece ao quadro lido, e o que ela faz se o programa morre sem mandar a parada.
+- Tipos de coluna e subtipos de blob do banco: `isql -x` com o Firebird 2 do próprio PC do exame (o Firebird 3 não abre ODS 11).
+- Um exame de teste sem paciente, exportado em `.erg`, para comparar byte a byte com [formato-gravado.md](formato-gravado.md).

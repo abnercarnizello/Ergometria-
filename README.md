@@ -32,7 +32,7 @@ ErgoCDB bancada ecg 10 captura.csv    captura 10 s do ECG e grava as amostras cr
 ```
 
 - Esteira: **ninguém em cima**. Confira se a velocidade e a inclinação do painel batem com as pedidas e se ela para no `p`, no `s` e ao fechar a janela. `COM3` é a porta do conversor USB-serial (Gerenciador de Dispositivos).
-- ECG: com um simulador ou um sinal de 1 mV conhecido, a captura dá a escala (unidades por mV), que não foi recuperada do ErgoPC. Sem ela e sem os filtros, o traçado ainda não serve para medir ST nem para laudo.
+- ECG: a captura de bancada ainda sai crua (unidades do conversor). A calibração, a escala (200 unidades por mV) e os filtros do ErgoPC já foram lidos ([docs/ecg-escala-filtros.md](docs/ecg-escala-filtros.md)), mas ainda não estão no programa; com um simulador ou um sinal de 1 mV conhecido dá para conferir a escala. Ainda não serve para medir ST nem para laudo.
 
 ## Desenvolvimento
 
