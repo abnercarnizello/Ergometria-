@@ -86,7 +86,7 @@ Testado neste ambiente (Linux, Python 3.13, Firebird 3, banco inventado de `test
 - O mesmo teste roda com `fb_shutdown` e `fb_shutdown_callback` simuladas como ausentes (ver abaixo).
 - A página rodando em jsdom contra o programa: exame → paciente, data e % da FC → laudo copiado e gravado.
 
-- `python tests/teste_aparelhos.py`: esteira KT e ECG USB contra aparelhos simulados (quadros, rampa, limites, parada, abertura do aparelho, derivações calculadas, bancada).
+- `python tests/teste_aparelhos.py`: esteira KT e ECG USB contra aparelhos simulados (quadros, rampa, limites, parada, abertura do aparelho, derivações calculadas, bancada, calibração, escala e os dois filtros do ECG).
 
 Não testado, depende do PC do exame:
 
@@ -106,6 +106,6 @@ Não testado, depende do PC do exame:
 - Login automático no PACS Swap, ou envio do laudo por ele, sem passar pela tela: depende de teste dentro da rede do CDB, porque as páginas salvas não trazem os scripts do sistema.
 - Fazer o exame inteiro pelo ErgoCDB (protocolo de esforço, esteira, ECG na tela, registro), na ordem em que cada parte pode ser confirmada:
   1. **Bancada da esteira KT-16**, sem ninguém em cima (`ErgoCDB bancada esteira COMn`): o quadro, as escalas e a parada foram lidos do ErgoPC ([protocolos.md](protocolos.md), item 1a) e estão em `ergocdb/esteira.py`. Falta ver a esteira obedecer, e o que ela faz se o programa morre sem mandar a parada.
-  2. **Bancada do ECG USB** (`ErgoCDB bancada ecg`): abertura, comandos de início e fim e o quadro estão em `ergocdb/ecg.py` (item 2). A calibração, a escala (200 unidades por mV) e os dois filtros do ErgoPC foram lidos depois ([ecg-escala-filtros.md](ecg-escala-filtros.md)). Falta ver o aparelho responder, a polaridade do traçado e comparar com o traçado do ErgoPC.
+  2. **Bancada do ECG USB** (`ErgoCDB bancada ecg`): abertura, comandos de início e fim e o quadro estão em `ergocdb/ecg.py` (item 2). A calibração, a escala (200 unidades por mV) e os dois filtros do ErgoPC foram lidos depois ([ecg-escala-filtros.md](ecg-escala-filtros.md)) e também estão lá, conferidos só contra aparelho simulado. Falta ver o aparelho responder, a polaridade do traçado e comparar com o traçado do ErgoPC.
   3. **Formato gravado** (blobs de traçado no banco e arquivo `.erg`): lido do executável ([formato-gravado.md](formato-gravado.md)), sem conferência contra um exame gravado. Um exame de teste sem paciente, exportado em `.erg`, fecha isso. A lista do que ainda pede descompilador está no item 5 de [protocolos.md](protocolos.md).
   4. Só então a tela do exame (estágios do protocolo, ECG ao vivo, FC, ST, PA pelo Tango+) e o registro. Esteira e ECG são equipamentos de exame em paciente: trocar o programa do fabricante pede validação em bancada de cada etapa antes do primeiro exame real.

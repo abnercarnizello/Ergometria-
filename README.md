@@ -28,11 +28,11 @@ O protocolo da esteira Inbramed KT e a aquisição do ECG USB da Micromed foram 
 
 ```
 ErgoCDB bancada esteira COM3          comanda a esteira pelo teclado: v 3.5, i 4, p (parar), s (sair)
-ErgoCDB bancada ecg 10 captura.csv    captura 10 s do ECG e grava as amostras cruas
+ErgoCDB bancada ecg 10 captura.csv    calibra o ECG, captura 10 s e grava captura.csv e captura_filtrado.csv
 ```
 
 - Esteira: **ninguém em cima**. Confira se a velocidade e a inclinação do painel batem com as pedidas e se ela para no `p`, no `s` e ao fechar a janela. `COM3` é a porta do conversor USB-serial (Gerenciador de Dispositivos).
-- ECG: a captura de bancada ainda sai crua (unidades do conversor). A calibração, a escala (200 unidades por mV) e os filtros do ErgoPC já foram lidos ([docs/ecg-escala-filtros.md](docs/ecg-escala-filtros.md)), mas ainda não estão no programa; com um simulador ou um sinal de 1 mV conhecido dá para conferir a escala. Ainda não serve para medir ST nem para laudo.
+- ECG: o comando faz a calibração que o ErgoPC faz ao abrir o exame (sem paciente, o aparelho mede a própria referência), grava as amostras em unidades de 5 µV (200 por mV) e, ao lado, a versão com o filtro muscular e o de rede e linha de base do ErgoPC ([docs/ecg-escala-filtros.md](docs/ecg-escala-filtros.md)). Se a calibração não passar, ele diz por quê e grava cru. Com um simulador ou um sinal de 1 mV conhecido dá para conferir a escala e a polaridade contra o ErgoPC. A detecção de QRS e as medidas de ST ainda não foram lidas: não serve para medir ST nem para laudo.
 
 ## Desenvolvimento
 

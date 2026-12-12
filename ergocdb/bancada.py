@@ -1,7 +1,7 @@
 """Teste de bancada da esteira e do ECG, sem paciente: é o que diz se o que foi lido do ErgoPC vale no aparelho.
 
   ErgoCDB bancada esteira COM3           comanda a esteira pelo teclado
-  ErgoCDB bancada ecg 10 captura.csv     captura 10 s do ECG e grava as amostras cruas
+  ErgoCDB bancada ecg 10 captura.csv     calibra o ECG, captura 10 s e grava as amostras (200 por mV) e a versão filtrada
 """
 import csv
 import ntpath
@@ -43,12 +43,24 @@ def testar_esteira(nome_porta, entrada=input, porta=None):
     print('Parada enviada e porta fechada.')
 
 
+def gravar(arquivo, colunas, linhas):
+    with open(arquivo, 'w', newline='') as f:
+        w = csv.writer(f)
+        w.writerow(colunas)
+        w.writerows(linhas)
+
+
 def testar_ecg(segundos=10.0, saida='ecg_bancada.csv', aparelho=None):
     exe = local.achar_ergopc({})
     aparelho = aparelho or ecg.AparelhoUSB(pasta_ergopc=ntpath.dirname(exe) if exe else '')
     aparelho.abrir()
     try:
-        quadros, descartados = ecg.capturar(aparelho, segundos)
+        try:
+            calib = ecg.calibrar(aparelho)
+        except OSError as e:
+            calib = None
+            print('Calibração não passou: %s A captura segue crua.' % e)
+        quadros, descartados = ecg.capturar(aparelho, segundos, calib=calib)
     finally:
         aparelho.fechar()
     print('%d quadros em %.0f s (esperado perto de %d por segundo); %d bytes fora de quadro.'
@@ -57,11 +69,14 @@ def testar_ecg(segundos=10.0, saida='ecg_bancada.csv', aparelho=None):
         print('Nenhum quadro: o aparelho não respondeu ao comando ou o formato não é o que foi lido do ErgoPC.')
         return
     colunas = list(ecg.DERIVACOES) + ['aux']
-    with open(saida, 'w', newline='') as f:
-        w = csv.writer(f)
-        w.writerow(colunas)
-        w.writerows([q.get(c, '') for c in colunas] for q in quadros)
-    print('derivação: média, mínimo, máximo (unidades cruas do conversor; 1 mV conhecido na entrada dá a escala)')
+    gravar(saida, colunas, [[q.get(c, '') for c in colunas] for q in quadros])
+    if calib:
+        print('Calibrado. Ganho por canal (1,0 = nominal):', ', '.join('%s %.3f' % (c, g / ecg.UM) for c, (_, g) in calib.items()))
+        if all(c in q for q in quadros for c in colunas):  # os filtros precisam do traçado sem buracos
+            filtrado, saida_f = [ecg.filtro_rede(ecg.filtro_muscular([q[c] for q in quadros])) for c in colunas], saida[:-4] + '_filtrado.csv'
+            gravar(saida_f, colunas, zip(*filtrado))
+            print('Com o filtro muscular e o de rede (60 Hz) do ErgoPC em', saida_f, '(atrasa 0,4 s; o primeiro segundo ainda assenta).')
+    print('derivação: média, mínimo, máximo (%s)' % ('200 unidades = 1 mV' if calib else 'unidades cruas do conversor'))
     for c in colunas:
         v = [q[c] for q in quadros if c in q]
         if v:

@@ -4,6 +4,7 @@ Não prova que a esteira e o aparelho de ECG de verdade respondem assim; isso é
 Uso: python tests/teste_aparelhos.py   (não precisa de banco, porta serial nem Windows)
 """
 import csv
+import math
 import os
 import sys
 import tempfile
@@ -163,10 +164,102 @@ with tempfile.TemporaryDirectory() as d:
     arq = os.path.join(d, 'c.csv')
     relogio = iter(range(100))
     real = ecg.capturar
-    ecg.capturar = lambda ap, s: real(ap, s, relogio=lambda: next(relogio), espera=lambda s: None)
-    bancada.testar_ecg(3, arq, aparelho=ecg.AparelhoUSB(dll=Dll()))
-    ecg.capturar = real
+    ecg.capturar = lambda ap, s, calib=None: real(ap, s, relogio=lambda: next(relogio), espera=lambda s: None, calib=calib)
+    calibrar = ecg.calibrar
+    ecg.calibrar = lambda ap: calibrar(ap, relogio=lambda: next(relogio), espera=lambda s: None)
+    bancada.testar_ecg(3, arq, aparelho=ecg.AparelhoUSB(dll=Dll()))  # este aparelho não devolve o 'I': segue cru
     linhas = list(csv.reader(open(arq)))
     assert linhas[0] == list(ecg.DERIVACOES) + ['aux'] and linhas[1][:3] == ['100', '300', '200'] and len(linhas) == 7
+    assert not os.path.exists(os.path.join(d, 'c_filtrado.csv'))
+ecg.capturar, ecg.calibrar = real, calibrar
 
-print('ok: quadro, rampa, limites e parada da esteira KT; quadro, derivações e abertura do ECG USB; bancada')
+
+# 3. Calibração, escala e filtros do ECG (docs/ecg-escala-filtros.md)
+assert (ecg._div(-7, 2), ecg._div(7, 2), ecg._div(-8, 2)) == (-3, 3, -4)
+
+
+class Calibravel:
+    """Aparelho de mentira: devolve o 'I', e depois do 'O' manda quadros no nível da última letra de modo (B, C ou U)."""
+    BASE = [10, 12, 0, 14, 16, 18, 20, 22, 24]  # o que o conversor mostra com a entrada em base, por canal
+
+    def __init__(self, c=20, u=-270):
+        self.nivel, self.modo, self.fila, self.ligado, self.letras = {'B': 0, 'C': c, 'U': u, 'A': 500}, 'A', b'', False, ''
+
+    def enviar(self, letra):
+        letra = letra.decode()
+        self.letras += letra
+        if letra == 'I':
+            self.fila += b'I'
+        elif letra in self.nivel:
+            self.modo = letra
+        elif letra in 'OP':
+            self.ligado = letra == 'O'
+
+    def ler(self):
+        dados, self.fila = self.fila, b''
+        return dados + quadro([b + self.nivel[self.modo] for b in self.BASE]) * 40 if self.ligado else dados
+
+
+relogio = iter(range(0, 10 ** 6))
+tempo = dict(relogio=lambda: next(relogio) / 20, espera=lambda s: None)  # cada olhada no relógio anda 50 ms
+ap = Calibravel()
+calib = ecg.calibrar(ap, **tempo)
+assert ap.letras == 'ISZBOPIACOPIUOPSBAG', ap.letras  # a ordem do ErgoPC
+# degrau = -(-270) - 20 = 250 unidades cruas por mV; o ganho leva a 200
+assert calib['I'] == (10, 0xC800000 // 250) and calib['V6'] == (24, 0xC800000 // 250) and set(calib) == set(ecg.MEDIDOS)
+quadros, _ = ecg.capturar(ap, 1, calib=calib, **tempo)  # modo A: 500 acima da base em todo canal
+# 500 x 0,7999 = 399: o ganho é truncado, como no ErgoPC
+assert quadros[0]['I'] == quadros[0]['V3'] == 399 and quadros[0]['III'] == 0 and quadros[0]['aVR'] == -398
+for ruim, motivo in ((Calibravel(u=-70), 'degrau 50'), (Calibravel(u=-600), 'degrau 580')):
+    try:
+        ecg.calibrar(ruim, **tempo)
+        raise AssertionError('devia recusar')
+    except OSError as e:
+        assert motivo in str(e) and ruim.letras.endswith('F'), (e, ruim.letras)
+mudo = Calibravel()
+mudo.ler = lambda: b''
+try:
+    ecg.calibrar(mudo, **tempo)
+    raise AssertionError('devia recusar')
+except OSError as e:
+    assert "'I'" in str(e) and set(mudo.letras) == {'I'}
+
+# bancada com aparelho que calibra: CSV em 200 por mV e o filtrado ao lado
+with tempfile.TemporaryDirectory() as d:
+    arq = os.path.join(d, 'c.csv')
+    ecg.capturar = lambda ap, s, calib=None: real(ap, s, calib=calib, **tempo)
+    ecg.calibrar = lambda ap: calibrar(ap, **tempo)
+    bancada.testar_ecg(3, arq, aparelho=type('Ap', (Calibravel,), {'abrir': lambda s: s, 'fechar': lambda s: None})())
+    linhas = list(csv.reader(open(arq)))
+    assert linhas[1][:3] == ['399', '399', '0']
+    filtradas = list(csv.reader(open(os.path.join(d, 'c_filtrado.csv'))))
+    assert len(filtradas) == len(linhas) and filtradas[0] == linhas[0]
+ecg.capturar, ecg.calibrar = real, calibrar
+
+
+def amplitude(y):
+    y = y[len(y) // 2:]
+    return (max(y) - min(y)) / 2
+
+
+def seno(hz, n=3000):
+    return [int(1000 * math.sin(2 * math.pi * hz * i / ecg.HZ)) for i in range(n)]
+
+
+# filtro de rede e linha de base: tira o nível, 60 Hz e a harmônica; deixa 10 e 30 Hz; o de 50 Hz tira 50 e deixa 60
+assert ecg.filtro_rede([500] * 3000)[-1] == 0 and len(ecg.filtro_rede(seno(10))) == 3000
+assert amplitude(ecg.filtro_rede(seno(60))) < 2 and amplitude(ecg.filtro_rede(seno(120))) < 2
+assert 950 < amplitude(ecg.filtro_rede(seno(10))) < 1050 and 950 < amplitude(ecg.filtro_rede(seno(30))) < 1050
+assert amplitude(ecg.filtro_rede(seno(0.5))) < 250
+assert amplitude(ecg.filtro_rede(seno(50), rede=50)) < 2 and amplitude(ecg.filtro_rede(seno(60), rede=50)) > 900
+# o pico do filtro de rede sai 250 amostras depois (416,7 ms)
+pulso = ecg.filtro_rede([0] * 100 + [1000] + [0] * 900)
+assert pulso.index(max(pulso)) == 350
+# filtro muscular: ganho 1 no nível, passa 10 Hz, zera 75 e 100 Hz, -3 dB perto de 36 Hz
+assert ecg.filtro_muscular([1000] * 200)[-1] in range(995, 1001) and ecg.filtro_muscular([-1000] * 200)[-1] in range(-1000, -994)
+assert 950 < amplitude(ecg.filtro_muscular(seno(10))) < 1050
+assert amplitude(ecg.filtro_muscular(seno(75))) < 5 and amplitude(ecg.filtro_muscular(seno(100))) < 5
+assert 650 < amplitude(ecg.filtro_muscular(seno(36))) < 760
+
+print('ok: quadro, rampa, limites e parada da esteira KT; quadro, derivações e abertura do ECG USB; bancada; '
+      'calibração, escala e filtros do ECG')
