@@ -86,6 +86,8 @@ Testado neste ambiente (Linux, Python 3.13, Firebird 3, banco inventado de `test
 - O mesmo teste roda com `fb_shutdown` e `fb_shutdown_callback` simuladas como ausentes (ver abaixo).
 - A página rodando em jsdom contra o programa: exame → paciente, data e % da FC → laudo copiado e gravado.
 
+- `python tests/teste_aparelhos.py`: esteira KT e ECG USB contra aparelhos simulados (quadros, rampa, limites, parada, abertura do aparelho, derivações calculadas, bancada).
+
 Não testado, depende do PC do exame:
 
 - **O `.exe` no Windows do PC do exame.** O build usa Python 3.8, a última versão que roda no Windows 7; se o PC tiver Windows 10 ou 11, dá para subir a versão.
@@ -94,6 +96,7 @@ Não testado, depende do PC do exame:
 - Área de transferência nativa do Windows e a colagem no editor de laudo do ErgoPC.
 - A aparência do painel num navegador: aqui não havia navegador para renderizar.
 - Se `PSMAX`/`PDMAX`, `FCMAXPREV`, escore de Duke e os registros de pressão vêm sempre preenchidos na base do CDB.
+- **Esteira e ECG pelo ErgoCDB**: nada disso tocou num aparelho. O teste com simulador só prova que o programa fala o que foi lido do `ErgoPC.exe`.
 - O botão "Abrir PACS": o endereço só responde na rede interna do CDB. Falta ver se o navegador salva e preenche o login na tela de entrada do PACS Swap.
 
 **Antes do primeiro uso de "Gravar no ErgoPC", faça uma cópia do `ERGOPC13.FDB`.**
@@ -101,4 +104,8 @@ Não testado, depende do PC do exame:
 ## 6. Próximos passos possíveis
 
 - Login automático no PACS Swap, ou envio do laudo por ele, sem passar pela tela: depende de teste dentro da rede do CDB, porque as páginas salvas não trazem os scripts do sistema.
-- Substituir a captura de ECG e o controle da esteira por código próprio: exige descompilar (Ghidra), capturar o tráfego USB e serial no PC do exame e testar com o equipamento.
+- Fazer o exame inteiro pelo ErgoCDB (protocolo de esforço, esteira, ECG na tela, registro), na ordem em que cada parte pode ser confirmada:
+  1. **Bancada da esteira KT-16**, sem ninguém em cima (`ErgoCDB bancada esteira COMn`): o quadro, as escalas e a parada foram lidos do ErgoPC ([protocolos.md](protocolos.md), item 1a) e estão em `ergocdb/esteira.py`. Falta ver a esteira obedecer, e o que ela faz se o programa morre sem mandar a parada.
+  2. **Bancada do ECG USB** (`ErgoCDB bancada ecg`): abertura, comandos de início e fim e o quadro estão em `ergocdb/ecg.py` (item 2). Falta a escala em mV (um sinal de 1 mV conhecido resolve), os filtros do ErgoPC e o significado de vários comandos de uma letra; estes dois últimos pedem descompilador (Ghidra).
+  3. **Formato gravado** (blobs de traçado no banco e arquivo `.erg`): não recuperado (item 3). Um exame de teste sem paciente, aberto byte a byte, ou o descompilador resolvem. Sem isso o exame feito no ErgoCDB não abre no ErgoPC.
+  4. Só então a tela do exame (estágios do protocolo, ECG ao vivo, FC, ST, PA pelo Tango+) e o registro. Esteira e ECG são equipamentos de exame em paciente: trocar o programa do fabricante pede validação em bancada de cada etapa antes do primeiro exame real.

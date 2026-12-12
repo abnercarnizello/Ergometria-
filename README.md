@@ -22,21 +22,34 @@ O programa atende só o próprio computador e não guarda login nem senha de nen
 - Grave com o exame **fechado** no ErgoPC: aberto, o ErgoPC pode gravar por cima ao salvar.
 - Se já houver laudo no exame, ele é substituído. O programa pede confirmação antes.
 
+## Esteira e ECG pelo próprio programa (em bancada, sem paciente)
+
+O protocolo da esteira Inbramed KT e a aquisição do ECG USB da Micromed foram lidos do `ErgoPC.exe` ([docs/protocolos.md](docs/protocolos.md)) e já têm código, mas **nunca rodaram no aparelho**. O exame continua no ErgoPC até a bancada confirmar. Feche o ErgoPC antes (a porta e o aparelho só aceitam um programa por vez) e rode no prompt de comando, na pasta do `.exe`:
+
+```
+ErgoCDB bancada esteira COM3          comanda a esteira pelo teclado: v 3.5, i 4, p (parar), s (sair)
+ErgoCDB bancada ecg 10 captura.csv    captura 10 s do ECG e grava as amostras cruas
+```
+
+- Esteira: **ninguém em cima**. Confira se a velocidade e a inclinação do painel batem com as pedidas e se ela para no `p`, no `s` e ao fechar a janela. `COM3` é a porta do conversor USB-serial (Gerenciador de Dispositivos).
+- ECG: com um simulador ou um sinal de 1 mV conhecido, a captura dá a escala (unidades por mV), que não foi recuperada do ErgoPC. Sem ela e sem os filtros, o traçado ainda não serve para medir ST nem para laudo.
+
 ## Desenvolvimento
 
 ```
 pip install -r requirements.txt
 python -m ergocdb            # ou: python -m ergocdb caminho/para/ergocdb.ini
 python tests/teste.py        # teste do programa inteiro; precisa de um Firebird local
+python tests/teste_aparelhos.py   # esteira e ECG contra aparelhos simulados; não precisa de nada
 ```
 
-- `ergocdb/`: `server.py` (servidor local e API), `ergopc.py` (banco do ErgoPC), `local.py` (o que é achado sozinho no PC), `clipboard.py` (área de transferência do Windows).
+- `ergocdb/`: `server.py` (servidor local e API), `ergopc.py` (banco do ErgoPC), `local.py` (o que é achado sozinho no PC), `clipboard.py` (área de transferência do Windows), `esteira.py` (esteira KT pela serial), `ecg.py` (ECG USB), `bancada.py` (teste dos dois sem paciente).
 - `web/gerador.html`: o gerador de laudos, arquivo único. Aberto direto pelo arquivo, funciona sem o programa, como antes.
 - `tests/banco_sintetico.sql`: banco inventado com as tabelas do ErgoPC. Não há dado de paciente no repositório.
 - `tools/dfm2txt.py`: extrai os formulários do `ErgoPC.exe` a partir da evidência do REA (`python3 tools/dfm2txt.py ErgoPC.exe evidencia.json saida/`).
 - `.github/workflows/build.yml`: gera o `ErgoCDB.exe` de 32 bits a cada push.
 
-O mapa da pasta Ergo, o que a engenharia reversa encontrou, o desenho do fluxo e o que ainda falta testar no PC do exame estão em [docs/mapa-e-fluxo.md](docs/mapa-e-fluxo.md).
+O mapa da pasta Ergo, o que a engenharia reversa encontrou, o desenho do fluxo e o que ainda falta testar no PC do exame estão em [docs/mapa-e-fluxo.md](docs/mapa-e-fluxo.md). Os protocolos da esteira, do ECG e do Tango+, com o endereço de cada achado no executável, estão em [docs/protocolos.md](docs/protocolos.md).
 
 ## REA (Reverse Engineer Anything)
 

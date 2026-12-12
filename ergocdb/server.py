@@ -93,6 +93,9 @@ def criar_servidor(cfg):
 
 
 def main():
+    if sys.argv[1:2] == ['bancada']:  # teste da esteira e do ECG sem paciente: ver bancada.py
+        from . import bancada
+        return bancada.main(sys.argv[2:])
     # ergocdb.ini é opcional: ao lado do .exe (ou da pasta do projeto), ou o caminho dado na linha de comando
     pasta = Path(sys.executable).parent if getattr(sys, 'frozen', False) else BASE
     ini = Path(sys.argv[1]) if len(sys.argv) > 1 else pasta / 'ergocdb.ini'

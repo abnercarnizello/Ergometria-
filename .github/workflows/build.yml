@@ -15,6 +15,7 @@ jobs:
           python-version: '3.8'
           architecture: x86
       - run: pip install -r requirements.txt pyinstaller
+      - run: python tests/teste_aparelhos.py
       - run: pyinstaller --onefile --name ErgoCDB --add-data "web;web" ergocdb/__main__.py
       - run: copy ergocdb.ini.exemplo dist\ergocdb.ini.exemplo
       - uses: actions/upload-artifact@v4
@@ -35,3 +36,9 @@ jobs:
             }
             if (-not $ok) { throw 'O ErgoCDB.exe não entregou a página.' }
           } finally { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+      - name: A bancada vem dentro do .exe, com a biblioteca da serial
+        shell: pwsh
+        run: |
+          $saida = ('SIM' | & dist\ErgoCDB.exe bancada esteira COM250 2>&1 | Out-String)
+          if ($saida -notmatch 'COM250' -or $saida -match 'No module named') { throw "A bancada não abriu como esperado: $saida" }
+          exit 0
