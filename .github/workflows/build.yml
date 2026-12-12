@@ -36,7 +36,7 @@ jobs:
               if ($ok) { break }
             }
             if (-not $ok) { throw 'O ErgoCDB.exe não entregou a página.' }
-            if ((Invoke-WebRequest http://127.0.0.1:8765/exame -UseBasicParsing).Content -notmatch '<h1>Exame</h1>') { throw 'O ErgoCDB.exe não entregou a tela do exame.' }
+            if ((Invoke-WebRequest http://127.0.0.1:8765/exame -UseBasicParsing).Content -notmatch 'id="sala"') { throw 'O ErgoCDB.exe não entregou a tela do exame.' }
             # exame em simulação dentro do .exe: calibra, mede a FC do traçado sintético e para
             $h = @{ 'X-Ergo' = '1' }
             Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8765/api/vivo -Headers $h -ContentType 'application/json' -Body '{"cmd":"novo","simulado":true,"protocolo":"Bruce","paciente":{"idade":50}}' | Out-Null
