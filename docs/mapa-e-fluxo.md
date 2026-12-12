@@ -53,40 +53,52 @@ Não foi lido: o protocolo de bytes do ECG USB e o da esteira. Sem descompilador
 4. Cola no laudo do ErgoPC e imprime; a impressão é capturada pelo PACS Swap.
 5. Finaliza no PACS Swap e libera o laudo na Central de Laudos.
 
-## 4. Fluxo único (`Ergometria.bat`)
+## 4. Fluxo único (`ErgoCDB.exe`)
 
 Um duplo clique:
 
 1. Abre o ErgoPC, se ainda não estiver aberto. **Exame, ECG e esteira continuam no ErgoPC.**
-2. Abre o gerador em `http://localhost:47600/`, já ligado ao banco do ErgoPC.
-3. No gerador, "Exame do ErgoPC" lista os 40 exames mais recentes. Ao escolher um, aparecem FC máxima atingida e prevista, PA pré e máxima, duração, protocolo, MET e VO2, e o % da FC máxima entra no laudo sozinho. Em medicina nuclear, o % da FC na injeção é calculado sobre a mesma FC prevista.
-4. "Copiar p/ Micromed" põe o laudo formatado direto na área de transferência (bipe); é só colar no ErgoPC. Não precisa mais do `Auxiliar_Micromed.bat` nem da pasta Downloads.
-5. "Abrir PACS" abre o PACS Swap do CDB na tela de entrada, para conferir o impresso capturado e finalizar. O endereço vem no lançador e pode ser trocado no `ergometria.ini`. Login e senha ficam por conta do navegador do PC do exame (a tela de entrada tem campos comuns de usuário e senha, que o navegador se oferece para salvar); o programa não lê nem guarda a senha.
+2. Abre o gerador em `http://127.0.0.1:8765/`, já ligado ao banco do ErgoPC.
+3. No gerador, "Exame do ErgoPC" lista os 40 exames de ergometria mais recentes e marca os que já têm laudo. Ao escolher um:
+   - paciente e data entram no laudo, e o % da FC máxima também; em medicina nuclear, o % da FC na injeção é calculado sobre a mesma FC prevista;
+   - o painel mostra idade, sexo e peso, FC máxima atingida e prevista, PA pré e máxima, duplo produto, duração, protocolo, MET, VO2, escore de Duke, resposta da PA e a PA e FC por estágio.
+4. O laudo chega ao ErgoPC por um de dois caminhos:
+   - "Copiar p/ Micromed" põe o laudo formatado na área de transferência; é só colar no editor de laudo do ErgoPC. Não precisa mais do `Auxiliar_Micromed.bat` nem da pasta Downloads.
+   - "Gravar no ErgoPC" grava o RTF direto no campo `ERGOMETRIAS.LAUDO` do exame escolhido, depois de uma confirmação.
+5. "Abrir PACS" abre o PACS Swap do CDB na tela de entrada, para conferir o impresso capturado e finalizar. O endereço vem no programa e pode ser trocado no `ergocdb.ini`. Login e senha ficam por conta do navegador do PC do exame (a tela de entrada tem campos comuns de usuário e senha, que o navegador se oferece para salvar); o programa não lê nem guarda a senha.
 6. "Copiar laudo" continua servindo a Central de Laudos.
 
-Decisões:
+Como o programa é feito:
 
-- **Só leitura no banco do fabricante.** A consulta roda em `SET TRANSACTION READ ONLY`, pelo `isql.exe` que já vem com o Firebird do ErgoPC. Nada é instalado.
-- **O nome do paciente serve só para conferir o exame na tela.** Não entra no texto do laudo, não é gravado em disco e não sai do computador.
-- **O servidor atende só `localhost`**, e a gravação na área de transferência exige um cabeçalho que outra página do navegador não consegue enviar.
-- Aberto direto pelo arquivo (`gerador.html`, sem o lançador), o gerador funciona como antes.
+- **Python** (pacote `ergocdb`), empacotado num `.exe` de 32 bits pelo GitHub Actions. Fala com o Firebird pelo `fbclient.dll` que já está no PC, por meio da biblioteca `fdb`. A escolha do Python é para caber, mais adiante, ECG (DLL USB de 32 bits) e esteira (porta serial) no mesmo programa.
+- **Sem configuração.** O programa acha o ErgoPC em Arquivos de Programas, o banco pelo `DBC.INI` e o `fbclient.dll` ao lado do ErgoPC ou no Firebird instalado. O `ergocdb.ini` é opcional.
+- **Lê o banco como o ErgoPC lê**: conexão sem charset, texto em cp1252.
+- **A única gravação no banco do fabricante é o laudo**, e só quando você confirma. Se já houver laudo no exame, ele é substituído. Com o exame aberto no ErgoPC, o ErgoPC pode gravar por cima ao salvar: grave com o exame fechado.
+- **Paciente e data entram no texto do laudo** quando um exame é escolhido (campos em "Identificação e observações"; dá para apagar). Nada é gravado em disco pelo gerador.
+- **O servidor atende só este computador**: escuta em `127.0.0.1`, recusa pedidos com outro `Host`, e gravar laudo ou área de transferência exige um cabeçalho e uma origem que outra página do navegador não consegue enviar.
+- Aberto direto pelo arquivo (`web/gerador.html`, sem o programa), o gerador funciona como antes.
 
 ## 5. O que foi testado e o que falta
 
-Testado neste ambiente (Linux): o PowerShell do lançador rodando em `pwsh` 7.4, `isql` do Firebird 3 contra um banco inventado com as mesmas tabelas (`tests/banco_sintetico.sql`), a consulta em transação só de leitura, a recusa de gravação sem o cabeçalho, e o caminho inteiro exame → % da FC → RTF com o gerador rodando em jsdom. `node tests/teste.mjs` confere a leitura da saída do `isql`.
+Testado neste ambiente (Linux, Python 3.13, Firebird 3, banco inventado de `tests/banco_sintetico.sql`):
+
+- `python tests/teste.py`: leitura do `DBC.INI`, lista de exames, leitura completa do exame, gravação e releitura do laudo, recusa de `Host` e origem de fora, área de transferência em modo de teste, erro de banco chegando à página.
+- O mesmo teste roda com `fb_shutdown` e `fb_shutdown_callback` simuladas como ausentes (ver abaixo).
+- A página rodando em jsdom contra o programa: exame → paciente, data e % da FC → laudo copiado e gravado.
 
 Não testado, depende do PC do exame:
 
-- Windows PowerShell 5.1 e a abertura da porta `47600` sem administrador.
-- `isql.exe` do Firebird 2.0.1 contra o banco real, com o ErgoPC aberto.
-- Área de transferência e colagem no editor de laudo do ErgoPC (a rotina é a mesma do `Auxiliar_Micromed.bat`).
-- A aparência do painel novo num navegador: aqui não havia navegador para renderizar.
-- Se `PSMAX`/`PDMAX` e `FCMAXPREV` vêm sempre preenchidos na base do CDB.
+- **O `.exe` no Windows do PC do exame.** O build usa Python 3.8, a última versão que roda no Windows 7; se o PC tiver Windows 10 ou 11, dá para subir a versão.
+- **`fdb` com o `fbclient.dll` do Firebird 2.0.1.** Pelo código do `fdb` 2.0.4, ele liga todas as funções ao carregar, e duas delas (`fb_shutdown`, `fb_shutdown_callback`) só existem do Firebird 2.5 em diante. O programa contorna isso (a função ausente vira uma que só acusa o nome, e nenhuma das duas é usada). Não havia um `fbclient.dll` 2.0 aqui para confirmar que não falta mais nenhuma.
+- Banco real, com o ErgoPC aberto e fechado: se o Firebird do PC aceita a conexão por `localhost` ou direta, e como o ErgoPC se comporta com o laudo gravado por fora.
+- Área de transferência nativa do Windows e a colagem no editor de laudo do ErgoPC.
+- A aparência do painel num navegador: aqui não havia navegador para renderizar.
+- Se `PSMAX`/`PDMAX`, `FCMAXPREV`, escore de Duke e os registros de pressão vêm sempre preenchidos na base do CDB.
 - O botão "Abrir PACS": o endereço só responde na rede interna do CDB. Falta ver se o navegador salva e preenche o login na tela de entrada do PACS Swap.
+
+**Antes do primeiro uso de "Gravar no ErgoPC", faça uma cópia do `ERGOPC13.FDB`.**
 
 ## 6. Próximos passos possíveis
 
-- Curva de PA e FC por estágio (`REGISTROSPRESSAO`) no painel.
 - Login automático no PACS Swap, ou envio do laudo por ele, sem passar pela tela: depende de teste dentro da rede do CDB, porque as páginas salvas não trazem os scripts do sistema.
-- Gravar o laudo direto em `ERGOMETRIAS.LAUDO`, sem colar. É escrita no banco do fabricante e precisa de teste com o ErgoPC fechado e aberto.
 - Substituir a captura de ECG e o controle da esteira por código próprio: exige descompilar (Ghidra), capturar o tráfego USB e serial no PC do exame e testar com o equipamento.

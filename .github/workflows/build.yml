@@ -9,9 +9,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # 32 bits: o fbclient.dll do Firebird 2.0 instalado no PC da ergometria é 32 bits
+      # 3.8: última versão do Python que roda no Windows 7; da 3.9 em diante o .exe exige Windows 8.1 ou mais novo
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: '3.8'
           architecture: x86
       - run: pip install -r requirements.txt pyinstaller
       - run: pyinstaller --onefile --name ErgoCDB --add-data "web;web" ergocdb/__main__.py
@@ -20,3 +21,17 @@ jobs:
         with:
           name: ErgoCDB
           path: dist/
+      - name: O .exe sobe e entrega a página
+        shell: pwsh
+        run: |
+          Set-Content smoke.ini "[servidor]`nabrir_navegador = nao"
+          $p = Start-Process dist\ErgoCDB.exe -ArgumentList smoke.ini -PassThru
+          try {
+            $ok = $false
+            foreach ($i in 1..30) {
+              Start-Sleep 1
+              try { $ok = (Invoke-WebRequest http://127.0.0.1:8765/ -UseBasicParsing).Content -match 'Gerador de laudos' } catch {}
+              if ($ok) { break }
+            }
+            if (-not $ok) { throw 'O ErgoCDB.exe não entregou a página.' }
+          } finally { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }

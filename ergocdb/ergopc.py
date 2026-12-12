@@ -1,58 +1,111 @@
-"""Acesso à base Firebird do Micromed ErgoPC 13 (ERGOPC13.FDB)."""
+"""Acesso ao banco Firebird do Micromed ErgoPC 13 (ERGOPC13.FDB)."""
+import ctypes
 import datetime as dt
+import sys
+import threading
 
 import fdb
+import fdb.ibase
 
-CHARSET = 'ISO8859_1'  # charset padrão da base ErgoPC
+_carga = threading.Lock()
+ERGOMETRIA = "e.tipoexame = 'ERGOMETRIA'"  # mesmo filtro que o ErgoPC usa; a chave de EXAMES é (numeroexame, tipoexame)
+
+
+def carregar_cliente(fbclient=None, faltam=()):
+    """Carrega o fbclient para o fdb, aceitando o cliente do Firebird 2.0 do PC do exame.
+
+    Ao carregar, o fdb exige fb_shutdown e fb_shutdown_callback, que só existem do Firebird 2.5
+    em diante. Nenhuma função ausente é usada aqui: a que faltar vira uma que só acusa o nome.
+    `faltam` simula a ausência nos testes.
+    """
+    def tolerante(dll):
+        class Tolerante(dll):
+            def __getattr__(self, nome):
+                try:
+                    if nome in faltam:
+                        raise AttributeError(nome)
+                    return super().__getattr__(nome)
+                except AttributeError:
+                    if nome.startswith('__'):
+                        raise
+
+                    def ausente(*a):
+                        raise RuntimeError('O fbclient deste computador não tem a função ' + nome)
+                    return ausente
+        return Tolerante
+
+    # o fdb carrega com ctypes.WinDLL no Windows e com o CDLL que ele próprio importou no resto
+    alvo, nome = (ctypes, 'WinDLL') if sys.platform == 'win32' else (fdb.ibase, 'CDLL')
+    with _carga:
+        original = getattr(alvo, nome)
+        setattr(alvo, nome, tolerante(original))
+        try:
+            fdb.load_api(fbclient)
+        finally:
+            setattr(alvo, nome, original)
 
 
 class ErgoPC:
-    def __init__(self, dsn, user='SYSDBA', password='masterkey', fbclient=None):
-        if fbclient:
-            fdb.load_api(fbclient)
-        self.args = dict(dsn=dsn, user=user, password=password, charset=CHARSET)
+    def __init__(self, dsns, user='SYSDBA', password='masterkey', fbclient=None):
+        self.dsns = [dsns] if isinstance(dsns, str) else list(dsns)
+        self.user, self.password, self.fbclient = user, password, fbclient
 
     def _conn(self):
-        return fdb.connect(**self.args)
+        if not self.dsns:
+            raise RuntimeError('Banco do ErgoPC não encontrado. Informe em ergocdb.ini: [ergopc] banco=...')
+        carregar_cliente(self.fbclient)
+        erros = []
+        for dsn in self.dsns:
+            try:
+                # sem charset de conexão, como o próprio ErgoPC (ServerCharSet vazio no dbxdrivers.ini):
+                # o servidor entrega os bytes como o ErgoPC gravou e o fdb os lê como cp1252.
+                # shortcut: _python_charset é atributo interno do fdb (versão fixa em requirements.txt)
+                c = fdb.connect(dsn=dsn, user=self.user, password=self.password)
+                c._python_charset = 'cp1252'
+                self.dsns = [dsn]  # o que funcionou fica
+                return c
+            except fdb.Error as e:
+                erros.append('%s: %s' % (dsn, e.args[0] if e.args else e))
+        raise RuntimeError('Firebird não abriu o banco. ' + ' | '.join(erros))
 
     def _rows(self, sql, *params):
-        with self._conn() as c:
+        c = self._conn()
+        try:
             cur = c.cursor()
             cur.execute(sql, params)
             cols = [d[0].lower() for d in cur.description]
             return [dict(zip(cols, (_val(v) for v in r))) for r in cur.fetchall()]
+        finally:
+            c.close()
 
-    def exames(self, dias=30):
-        desde = dt.date.today() - dt.timedelta(days=dias)
+    def exames(self):
+        """Os 40 exames de ergometria mais recentes."""
         return self._rows(
-            "select e.numeroexame, e.data, e.hora, p.nome, e.convenio,"
+            "select first 40 e.numeroexame, e.data, e.hora, p.nome,"
+            # shortcut: laudo vazio (não nulo) conta como laudo; o ErgoPC só grava o campo ao salvar o laudo
             " (select count(*) from ergometrias g where g.numeroexame = e.numeroexame"
             "  and g.laudo is not null) as tem_laudo"
             " from exames e left join pacientes p on p.numero = e.numeropaciente"
-            " where e.data >= ? order by e.data desc, e.hora desc", desde)
+            " where " + ERGOMETRIA + " order by e.data desc, e.hora desc")
 
     def exame(self, n):
         cab = self._rows(
-            "select e.numeroexame, e.tipoexame, e.data, e.hora, e.responsavel, e.crm,"
-            " e.convenio, e.solicitante, p.nome, p.datanascimento, p.sexo, p.registroclinico"
+            "select e.numeroexame, e.data, e.hora, p.nome, p.sexo"
             " from exames e left join pacientes p on p.numero = e.numeropaciente"
-            " where e.numeroexame = ?", n)
+            " where e.numeroexame = ? and " + ERGOMETRIA, n)
         if not cab:
             return None
         ex = cab[0]
         erg = self._rows(
-            "select idade, peso, estatura, indicacaoclinica, medicamentos, protocolo,"
-            " duracaodaprova, fcmaxaval, fcmaxprev, fcpreesf, psmax, pspreesf, pdmax, pdpreesf,"
-            " dpmaxaval, metmaxaval, vo2max, aptidaocardiorespiratoria, respostapas, respostapad,"
-            " velocmax, inclmax from ergometrias where numeroexame = ?", n)
+            "select idade, peso, protocolo, duracaodaprova, fcmaxaval, fcmaxprev, fcpreesf,"
+            " psmax, pspreesf, pdmax, pdpreesf, dpmaxaval, metmaxaval, vo2max, respostapas, respostapad"
+            " from ergometrias where numeroexame = ?", n)
         ex.update(erg[0] if erg else {})
         esc = self._rows("select escoreduke from escores where numeroexame = ?", n)
         ex['escoreduke'] = esc[0]['escoreduke'] if esc else None
         ex['pressao'] = self._rows(
-            "select fase, estagionome, tempo, pas, pad, fc, dp from registrospressao"
+            "select estagionome, tempo, pas, pad, fc from registrospressao"
             " where numeroexame = ? order by numeroregistro", n)
-        if ex.get('fcmaxaval') and ex.get('fcmaxprev'):
-            ex['fc_percent'] = round(100 * ex['fcmaxaval'] / ex['fcmaxprev'])
         return ex
 
     def laudo(self, n):
@@ -60,14 +113,16 @@ class ErgoPC:
         return r[0]['laudo'] if r else None
 
     def gravar_laudo(self, n, rtf):
-        """Grava o laudo (RTF) no exame. Retorna False se o exame não existir."""
-        dados = rtf.encode('cp1252', errors='replace') if isinstance(rtf, str) else rtf
-        with self._conn() as c:
+        """Grava o laudo (RTF) no exame. Devolve False se o exame não tiver registro de ergometria."""
+        c = self._conn()
+        try:
             cur = c.cursor()
-            cur.execute("update ergometrias set laudo = ? where numeroexame = ?", (dados, n))
+            cur.execute("update ergometrias set laudo = ? where numeroexame = ?", (rtf.encode('cp1252', 'replace'), n))
             ok = cur.rowcount == 1
             c.commit()
             return ok
+        finally:
+            c.close()
 
 
 def _val(v):
