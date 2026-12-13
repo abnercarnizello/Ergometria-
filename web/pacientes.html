@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Pacientes · ErgoCDB</title>
+<style>
+:root{font-family:Arial,sans-serif;color:#213139;background:#f3f5f5;font-size:15px;
+ --line:#d9e1e2;--ink:#183c43;--accent:#156363;--muted:#55696f;--primary:#176567}
+*{box-sizing:border-box}
+body{margin:0;min-width:1100px}
+::selection{background:#cfe6e2}
+button,input{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid #188077;outline-offset:2px}
+input{width:100%;border:1px solid #c3cfd1;background:#fff;color:#213139;border-radius:5px;padding:10px 12px}
+label{display:block;font-size:13px;color:var(--muted);margin-bottom:5px}
+h1,h2,h3,p,dl,dd{margin:0}
+.num{font-variant-numeric:tabular-nums}
+
+/* cabeçalho comum às telas do programa */
+header{display:flex;align-items:center;gap:28px;padding:10px 20px;background:#fff;border-bottom:1px solid var(--line)}
+h1{font-size:18px;font-weight:600;letter-spacing:-.3px;color:var(--ink)}
+nav{display:flex;gap:4px}
+nav a{padding:7px 12px;border-radius:6px;color:var(--muted);text-decoration:none;font-size:14px}
+nav a:hover{background:#edf4f3;color:var(--ink)}
+nav a[aria-current]{background:#e3efed;color:var(--ink);font-weight:600}
+.chip{margin-left:auto;font-size:13px;color:var(--muted)}
+
+main{max-width:1320px;margin:24px auto;padding:0 20px 28px;display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:28px;align-items:start}
+h2{font-size:22px;font-weight:600;letter-spacing:-.4px;color:var(--ink);margin-bottom:16px}
+#situacao{font-size:13px;color:var(--muted);margin:10px 0 8px;min-height:17px}
+.erro{padding:12px 14px;border-radius:6px;background:#fde7e4;color:#7a1610;font-size:14px;line-height:1.45;margin-top:12px}
+
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden;font-size:14px}
+th{font-weight:400;color:var(--muted);font-size:13px;text-align:left;padding:9px 12px;border-bottom:1px solid var(--line)}
+td{padding:0 12px;border-bottom:1px solid #e8eded;height:40px;white-space:nowrap}
+tbody tr:last-child td{border-bottom:0}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:#f3f8f7}
+tbody tr.sel,tbody tr.sel:hover{background:#e3efed}
+td:first-child{white-space:normal;width:100%}
+td button{border:0;background:none;padding:6px 0;color:var(--ink);font-weight:600;text-align:left}
+th.dir,td.dir{text-align:right}
+
+/* o paciente escolhido */
+aside{background:#fff;border:1px solid var(--line);border-radius:8px;padding:20px;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}
+#vazio{color:var(--muted);font-size:14px;line-height:1.5}
+#quem{font-size:19px;font-weight:600;letter-spacing:-.3px;color:var(--ink);margin-bottom:4px}
+#dados{font-size:14px;color:var(--muted);margin-bottom:16px}
+a.botao{display:inline-block;border-radius:6px;padding:10px 16px;text-decoration:none;font-size:15px;font-weight:600;background:var(--primary);color:#fff;border:1px solid var(--primary)}
+a.botao:hover{background:#114f51}
+h3{font-size:13px;font-weight:400;color:var(--muted);margin:22px 0 8px}
+#exames{display:grid;gap:6px}
+#exames button{display:flex;justify-content:space-between;gap:12px;width:100%;border:1px solid #c3cfd1;background:#fff;border-radius:6px;padding:9px 12px;color:var(--ink);font-size:14px;text-align:left}
+#exames button:hover{background:#edf4f3}
+#exames button[aria-pressed="true"]{background:#e3efed;border-color:var(--accent);font-weight:600}
+#exames small{font-size:13px;font-weight:400;color:var(--muted)}
+#anamnese{display:grid;gap:10px}
+#anamnese dt{font-size:12px;color:var(--muted);margin-bottom:2px}
+#anamnese dd{font-size:14px;color:var(--ink);line-height:1.4}
+#sem-anamnese{font-size:14px;color:var(--muted);line-height:1.45}
+#no-laudo{display:inline-block;margin-top:16px;font-size:14px;color:var(--accent)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+ <h1>ErgoCDB</h1>
+ <nav aria-label="Telas do programa"><a href="/pacientes" aria-current="page">Pacientes</a><a href="/exame">Exame</a><a href="/">Laudo</a><a id="pacs" target="_blank" rel="noopener noreferrer" hidden>PACS</a></nav>
+ <span class="chip">Cadastro do ErgoPC, só leitura</span>
+</header>
+
+<main>
+ <section aria-label="Lista de pacientes">
+  <h2>Pacientes</h2>
+  <label for="busca">Nome ou prontuário</label>
+  <input id="busca" type="search" maxlength="60" autocomplete="off" autofocus>
+  <p id="situacao" role="status"></p>
+  <table id="lista" hidden>
+   <thead><tr><th scope="col">Paciente</th><th scope="col">Nascimento</th><th scope="col">Prontuário</th><th scope="col" class="dir">Ergometrias</th><th scope="col" class="dir">Última</th></tr></thead>
+   <tbody></tbody>
+  </table>
+  <p class="erro" id="erro" role="alert" hidden></p>
+ </section>
+
+ <aside aria-label="Paciente escolhido" aria-live="polite">
+  <p id="vazio">Escolha um paciente para ver os exames, a anamnese e abrir um exame novo com os dados dele.</p>
+  <div id="ficha" hidden>
+   <p id="quem"></p>
+   <p id="dados" class="num"></p>
+   <a class="botao" id="novo">Novo exame com este paciente</a>
+   <h3 id="titulo-exames"></h3>
+   <div id="exames"></div>
+   <div id="do-exame" hidden>
+    <h3>Anamnese deste exame</h3>
+    <dl id="anamnese"></dl>
+    <p id="sem-anamnese" hidden></p>
+    <a id="no-laudo">Abrir este exame no laudo</a>
+   </div>
+  </div>
+ </aside>
+</main>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+let pedido = 0, escolhido = 0, espera = 0;
+
+async function api(url) {
+ let r, d = null;
+ try { r = await fetch(url); } catch (err) { throw Error('O programa não respondeu.'); }
+ try { d = await r.json(); } catch (err) {}
+ if (!r.ok || d === null) throw Error(d && d.erro || 'Resposta inesperada do programa.');
+ return d;
+}
+const dia = iso => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(iso || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; };
+function idade(iso) {
+ const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(iso || ''), h = new Date();
+ if (!m) return '';
+ const anos = h.getFullYear() - m[1] - (h.getMonth() + 1 < +m[2] || (h.getMonth() + 1 === +m[2] && h.getDate() < +m[3]) ? 1 : 0);
+ return anos >= 0 && anos <= 130 ? anos + ' anos' : '';
+}
+function no(tag, texto, classe) { const el = document.createElement(tag); el.textContent = texto; if (classe) el.className = classe; return el; }
+
+function marcar(tr, botao, sim) { tr.classList.toggle('sel', sim); botao.setAttribute('aria-pressed', sim); }
+
+async function buscar() {
+ const q = $('busca').value.trim(), meu = ++pedido, tb = $('lista').tBodies[0];
+ $('erro').hidden = true;
+ let lista;
+ try { lista = await api('/api/pacientes?q=' + encodeURIComponent(q)); }
+ catch (err) {
+  if (meu !== pedido) return;
+  $('lista').hidden = true; $('situacao').textContent = '';
+  $('erro').textContent = 'Não consegui ler o cadastro do ErgoPC. ' + err.message + ' O exame pode ser feito mesmo assim, com os dados digitados na tela Exame.';
+  $('erro').hidden = false; return;
+ }
+ if (meu !== pedido) return;
+ tb.replaceChildren(...lista.map(p => {
+  const tr = document.createElement('tr'), nome = no('button', p.nome || 'sem nome');
+  nome.type = 'button'; tr.dataset.numero = p.numero; marcar(tr, nome, p.numero === escolhido);
+  tr.append(document.createElement('td'), no('td', dia(p.datanascimento), 'num'), no('td', p.registroclinico || '', 'num'),
+   no('td', p.qtd || '', 'num dir'), no('td', dia(p.ultimo), 'num dir'));
+  tr.cells[0].append(nome);
+  return tr;
+ }));
+ $('lista').hidden = !lista.length;
+ $('situacao').textContent = !lista.length ? (q ? 'Nenhum paciente com esse nome ou prontuário.' : 'Nenhum paciente com ergometria no banco do ErgoPC.')
+  : lista.length === 50 ? (q ? 'Os 50 primeiros. Digite mais do nome para afinar.' : 'Os 50 com ergometria mais recente. Busque para achar os outros.')
+  : q ? lista.length + (lista.length === 1 ? ' paciente' : ' pacientes') : 'Pacientes com ergometria, a mais recente primeiro.';
+}
+
+async function abrir(numero) {
+ escolhido = numero;
+ for (const tr of $('lista').tBodies[0].rows) marcar(tr, tr.querySelector('button'), +tr.dataset.numero === numero);
+ let p;
+ try { p = await api('/api/paciente/' + numero); }
+ catch (err) { if (escolhido === numero) { $('ficha').hidden = true; $('vazio').hidden = false; $('vazio').textContent = 'Não consegui ler este paciente. ' + err.message; } return; }
+ if (escolhido !== numero) return;
+ $('vazio').hidden = true; $('ficha').hidden = false; $('do-exame').hidden = true;
+ $('quem').textContent = p.nome || 'sem nome';
+ $('dados').textContent = [dia(p.datanascimento), idade(p.datanascimento), p.sexo, p.registroclinico && 'prontuário ' + p.registroclinico].filter(Boolean).join(' · ');
+ $('novo').href = '/exame?paciente=' + p.numero;
+ $('titulo-exames').textContent = p.exames.length ? 'Ergometrias no ErgoPC' : 'Nenhuma ergometria deste paciente no ErgoPC.';
+ $('exames').replaceChildren(...p.exames.map(x => {
+  const b = no('button', [dia(x.data), (x.hora || '').slice(0, 5), x.protocolo].filter(Boolean).join(' · '));
+  b.type = 'button'; b.setAttribute('aria-pressed', 'false'); b.append(no('small', x.tem_laudo ? 'com laudo' : 'sem laudo'));
+  b.onclick = () => exame(x.numeroexame, b);
+  return b;
+ }));
+ if (p.exames.length) exame(p.exames[0].numeroexame, $('exames').firstChild);
+}
+
+async function exame(numero, botao) {
+ for (const b of $('exames').children) b.setAttribute('aria-pressed', b === botao);
+ const paciente = escolhido;
+ let ex = null, falha = '';
+ try { ex = await api('/api/exame/' + numero); } catch (err) { falha = err.message; }
+ if (paciente !== escolhido || botao.getAttribute('aria-pressed') !== 'true') return;
+ const linhas = ex && ex.anamnese || [];
+ $('do-exame').hidden = false;
+ $('anamnese').replaceChildren(...linhas.map(([rotulo, texto]) => { const d = document.createElement('div'); d.append(no('dt', rotulo), no('dd', texto)); return d; }));
+ $('sem-anamnese').hidden = linhas.length > 0;
+ $('sem-anamnese').textContent = falha ? 'Não consegui ler este exame. ' + falha : ex && ex.anamnese_erro ? 'A anamnese não pôde ser lida neste banco. ' + ex.anamnese_erro : 'Sem anamnese preenchida neste exame.';
+ $('no-laudo').href = '/?exame=' + numero;
+}
+
+$('busca').oninput = () => { clearTimeout(espera); espera = setTimeout(buscar, 250); };
+$('busca').onkeydown = ev => { if (ev.key === 'Enter') { clearTimeout(espera); buscar(); } };
+$('lista').tBodies[0].onclick = ev => { const tr = ev.target.closest('tr'); if (tr) abrir(+tr.dataset.numero); };
+
+(async () => {
+ buscar();
+ try { const cfg = await api('/api/config'); if (/^https?:\/\//.test(cfg.pacs || '')) { $('pacs').href = cfg.pacs; $('pacs').hidden = false; } } catch (err) {}
+})();
+</script>
+</body>
+</html>

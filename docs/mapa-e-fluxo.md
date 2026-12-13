@@ -68,6 +68,7 @@ Um duplo clique:
 5. "Abrir PACS" abre o PACS Swap do CDB na tela de entrada, para conferir o impresso capturado e finalizar. O endereço vem no programa e pode ser trocado no `ergocdb.ini`. Login e senha ficam por conta do navegador do PC do exame (a tela de entrada tem campos comuns de usuário e senha, que o navegador se oferece para salvar); o programa não lê nem guarda a senha.
 6. "Copiar laudo" continua servindo a Central de Laudos.
 7. A tela **Exame** do mesmo programa faz o exame sem o ErgoPC (ECG, FC, ST, estágios, esteira, pressão, registros) e entrega o resultado ao gerador. Ainda não rodou em aparelho: ver [exame-ao-vivo.md](exame-ao-vivo.md).
+8. A tela **Pacientes** lê o cadastro do ErgoPC (tabela `PACIENTES`): sem busca, os 50 pacientes com ergometria mais recente; com busca, por pedaço do nome ou começo do prontuário (`REGISTROCLINICO`), até 50. A ficha mostra as ergometrias do paciente e a anamnese de cada uma (colunas de `ERGOMETRIAS` mais convênio, solicitante, responsável e CRM de `EXAMES`), abre o exame no laudo e abre um exame novo com os dados do paciente. Só `SELECT`: nada do cadastro ou da anamnese é gravado no banco do ErgoPC. A busca não liga para maiúsculas, mas liga para acentos, e letra acentuada minúscula não casa com maiúscula (banco sem charset).
 
 Como o programa é feito:
 
@@ -83,14 +84,14 @@ Como o programa é feito:
 
 Testado neste ambiente (Linux, Python 3.13, Firebird 3, banco inventado de `tests/banco_sintetico.sql`):
 
-- `python tests/teste.py`: leitura do `DBC.INI`, lista de exames, leitura completa do exame, gravação e releitura do laudo, recusa de `Host` e origem de fora, área de transferência em modo de teste, erro de banco chegando à página.
+- `python tests/teste.py`: leitura do `DBC.INI`, lista de exames, leitura completa do exame com a anamnese, cadastro e busca de pacientes, gravação e releitura do laudo, recusa de `Host` e origem de fora, área de transferência em modo de teste, erro de banco chegando à página.
 - O mesmo teste roda com `fb_shutdown` e `fb_shutdown_callback` simuladas como ausentes (ver abaixo).
 - A página rodando em jsdom contra o programa: exame → paciente, data e % da FC → laudo copiado e gravado.
 
 - `python tests/teste_aparelhos.py`: esteira KT e ECG USB contra aparelhos simulados (quadros, rampa, limites, parada, abertura do aparelho, derivações calculadas, bancada, calibração, escala e os dois filtros do ECG).
 
-- `python tests/teste_exame.py`: o exame inteiro contra aparelhos e relógio simulados (calibração, FC, estágios e carga na esteira, registros automáticos, pressão, tela ausente, parada, recuperação, resumo).
-- No GitHub Actions: o `.exe` abre um exame em simulação e mede a FC do traçado sintético; as telas são fotografadas num Chromium e os prints vão para o ramo `prints`.
+- `python tests/teste_exame.py`: o exame inteiro contra aparelhos e relógio simulados (calibração, FC, estágios e carga na esteira, registros automáticos, pressão, tela ausente, parada, recuperação, resumo, anamnese).
+- No GitHub Actions: o `.exe` abre um exame em simulação e mede a FC do traçado sintético; as telas são fotografadas num Chromium, do cadastro de pacientes (banco inventado) ao laudo, e os prints vão para o ramo `prints`.
 
 Não testado, depende do PC do exame:
 
@@ -98,6 +99,7 @@ Não testado, depende do PC do exame:
 - **`fdb` com o `fbclient.dll` do Firebird 2.0.1.** Pelo código do `fdb` 2.0.4, ele liga todas as funções ao carregar, e duas delas (`fb_shutdown`, `fb_shutdown_callback`) só existem do Firebird 2.5 em diante. O programa contorna isso (a função ausente vira uma que só acusa o nome, e nenhuma das duas é usada). Não havia um `fbclient.dll` 2.0 aqui para confirmar que não falta mais nenhuma.
 - Banco real, com o ErgoPC aberto e fechado: se o Firebird do PC aceita a conexão por `localhost` ou direta, e como o ErgoPC se comporta com o laudo gravado por fora.
 - Área de transferência nativa do Windows e a colagem no editor de laudo do ErgoPC.
+- **Cadastro de pacientes e anamnese no banco real.** Os nomes das colunas vieram dos formulários do `ErgoPC.exe` e as consultas só rodaram no Firebird 3 com o banco inventado; faltam o Firebird 2.0.1 e o tempo da busca no banco de 2 GB. Se alguma coluna da anamnese não existir no banco do PC, o exame abre sem a anamnese e a tela diz por quê.
 - A aparência do painel num navegador: aqui não havia navegador para renderizar.
 - Se `PSMAX`/`PDMAX`, `FCMAXPREV`, escore de Duke e os registros de pressão vêm sempre preenchidos na base do CDB.
 - **Esteira e ECG pelo ErgoCDB**: nada disso tocou num aparelho. O teste com simulador só prova que o programa fala o que foi lido do `ErgoPC.exe`.

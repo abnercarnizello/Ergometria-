@@ -3,6 +3,7 @@ import json
 import re
 import sys
 import threading
+import urllib.parse
 import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -14,17 +15,40 @@ from .ergopc import ErgoPC
 BASE = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))  # _MEIPASS: dentro do .exe
 PAGINA = BASE / 'web' / 'gerador.html'
 TELA_EXAME = BASE / 'web' / 'exame.html'
+TELA_PACIENTES = BASE / 'web' / 'pacientes.html'
 COMANDOS = ('esforco', 'proximo', 'recuperacao', 'parar_esteira', 'registrar', 'encerrar')
+
+
+SIM_NAO = ('Sim', 'Não')
+# Anamnese do exame feito aqui: as opções da tela de anamnese do ErgoPC; número = texto livre com esse tamanho máximo
+# (indicação, avaliação, medicamentos e familiares com o tamanho que o ErgoPC dá a esses campos)
+ANAMNESE = {'convenio': 60, 'solicitante': 60, 'responsavel': 60, 'crm': 15, 'indicacaoclinica': 80,
+            'avaliacaoinicial': 160, 'medicamentos': 160, 'fatoresfamiliares': 160,
+            'assintomatico': SIM_NAO, 'precordialgia': ('Nenhuma', 'Atípica', 'Típica'), 'infarto': SIM_NAO,
+            'revascularizacao': SIM_NAO, 'valvopatia': SIM_NAO, 'cinecoronariografia': SIM_NAO,
+            'diabetes': SIM_NAO, 'hipertensao': SIM_NAO, 'dislipdemia': SIM_NAO, 'estresse': SIM_NAO,
+            'tabagismo': ('Tabagista', 'Ex-Tabagista', 'Não'), 'obesidade': ('Obesidade', 'Sobrepeso', 'Não')}
 
 
 def _paciente(p):
     """O que a tela mandou, já no tipo certo e sem nada além do esperado."""
-    idade, peso = int(p.get('idade') or 0), float(p.get('peso') or 0)
-    if not 0 <= idade <= 120 or not 0 <= peso <= 400:
-        raise ValueError('Idade ou peso fora do possível.')
-    return {'nome': str(p.get('nome') or '').strip()[:80], 'idade': idade, 'peso': peso,
+    idade, peso, estatura = int(p.get('idade') or 0), float(p.get('peso') or 0), float(p.get('estatura') or 0)
+    if not 0 <= idade <= 120 or not 0 <= peso <= 400 or not 0 <= estatura <= 250:
+        raise ValueError('Idade, peso ou estatura fora do possível.')
+    a = p.get('anamnese') if isinstance(p.get('anamnese'), dict) else {}
+    anamnese = {}
+    for campo, regra in ANAMNESE.items():
+        v = ' '.join(str(a.get(campo) or '').split())
+        if v and (v in regra if isinstance(regra, tuple) else True):
+            anamnese[campo] = v if isinstance(regra, tuple) else v[:regra]
+    nasc = str(p.get('nascimento') or '')
+    return {'nome': str(p.get('nome') or '').strip()[:80], 'idade': idade, 'peso': peso, 'estatura': estatura,
             'sexo': p.get('sexo') if p.get('sexo') in ('M', 'F') else '',
-            'condicionamento': p.get('condicionamento') if p.get('condicionamento') in ('Sedentário', 'Cardiopata') else ''}
+            'condicionamento': p.get('condicionamento') if p.get('condicionamento') in ('Sedentário', 'Ativo', 'Atleta', 'Cardiopata') else '',
+            'prontuario': str(p.get('prontuario') or '').strip()[:15],
+            'nascimento': nasc if re.fullmatch(r'\d{4}-\d\d-\d\d', nasc) else '',
+            'numero': int(p.get('numero') or 0),  # número do paciente no cadastro do ErgoPC, quando veio de lá
+            'anamnese': anamnese}
 
 
 def criar_handler(db, cfg, vivo):
@@ -92,6 +116,15 @@ def criar_handler(db, cfg, vivo):
                     return self._send(200, PAGINA.read_bytes(), 'text/html; charset=utf-8')
                 if p == '/exame':
                     return self._send(200, TELA_EXAME.read_bytes(), 'text/html; charset=utf-8')
+                if p == '/pacientes':
+                    return self._send(200, TELA_PACIENTES.read_bytes(), 'text/html; charset=utf-8')
+                if p == '/api/pacientes':
+                    busca = ' '.join(urllib.parse.parse_qs(consulta).get('q', [''])[0].split())[:60]
+                    return self._send(200, db.pacientes(busca))
+                m = re.fullmatch(r'/api/paciente/(\d+)', p)
+                if m:
+                    pac = db.paciente(int(m.group(1)))
+                    return self._send(200 if pac else 404, pac or {'erro': 'Paciente não encontrado.'})
                 if p == '/api/vivo':
                     ex, q = vivo['ex'], dict(par.split('=', 1) for par in consulta.split('&') if '=' in par)
                     return self._send(200, ex.estado(int(q.get('desde', 0)), int(q.get('media', -1))) if ex else {'fase': 'nenhum'})

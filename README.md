@@ -7,6 +7,7 @@ Programa para o PC da ergometria. Um duplo clique abre o **Micromed ErgoPC 13** 
 3. O laudo vai para o ErgoPC por **Copiar p/ Micromed** (área de transferência, é só colar) ou por **Gravar no ErgoPC** (grava direto no exame, com confirmação).
 4. **Abrir PACS** abre o PACS Swap do CDB. **Copiar laudo** serve a Central de Laudos.
 5. A tela **Exame**, no mesmo programa, faz o exame sem o ErgoPC: ECG de 12 derivações, FC, ST, estágios, esteira, pressão e registros. **Ainda não rodou em aparelho**; ela abre em Simulação para conhecer a tela. Ver [docs/exame-ao-vivo.md](docs/exame-ao-vivo.md).
+6. A tela **Pacientes** busca no cadastro do ErgoPC por nome ou prontuário (só leitura), mostra as ergometrias de cada paciente com a anamnese e abre o exame escolhido no laudo ou um exame novo com os dados do paciente. A **anamnese** do ErgoPC (indicação, antecedentes, fatores de risco, medicamentos, convênio, solicitante, responsável) aparece no laudo; no exame feito pela tela Exame ela é preenchida na abertura e fica guardada com o exame. **Ainda não rodou contra o banco real.**
 
 ## Instalação no PC da ergometria
 
@@ -47,12 +48,12 @@ python -m ergocdb            # ou: python -m ergocdb caminho/para/ergocdb.ini
 python tests/teste.py        # teste do programa inteiro; precisa de um Firebird local
 python tests/teste_aparelhos.py   # esteira e ECG contra aparelhos simulados; não precisa de nada
 python tests/teste_exame.py       # o exame inteiro contra aparelhos e relógio simulados
-python tools/prints.py prints     # prints das telas em simulação (precisa de playwright e chromium)
+python tools/prints.py prints     # prints das telas em simulação (precisa de playwright, chromium e Firebird local)
 ```
 
-- `ergocdb/`: `server.py` (servidor local e API), `ergopc.py` (banco do ErgoPC), `local.py` (o que é achado sozinho no PC), `clipboard.py` (área de transferência do Windows), `esteira.py` (esteira KT pela serial), `ecg.py` (ECG USB, calibração e filtros), `medidas.py` (QRS, FC, batimento médio e ST), `exame.py` (o exame: fases, estágios, registros), `simulado.py` (aparelhos de mentira), `bancada.py` (teste da esteira e do ECG sem paciente).
-- `web/exame.html`: a tela do exame. `web/gerador.html`: o gerador de laudos, arquivo único; aberto direto pelo arquivo, funciona sem o programa, como antes.
-- `tests/banco_sintetico.sql`: banco inventado com as tabelas do ErgoPC. Não há dado de paciente no repositório.
+- `ergocdb/`: `server.py` (servidor local e API), `ergopc.py` (banco do ErgoPC), `local.py` (o que é achado sozinho no PC), `clipboard.py` (área de transferência do Windows), `esteira.py` (esteira KT pela serial), `ecg.py` (ECG USB, calibração e filtros), `medidas.py` (QRS, FC, batimento médio e ST), `exame.py` (o exame: fases, estágios, registros), `anamnese.py` (campos e rótulos da anamnese do ErgoPC), `simulado.py` (aparelhos de mentira), `bancada.py` (teste da esteira e do ECG sem paciente).
+- `web/exame.html`: a tela do exame. `web/pacientes.html`: o cadastro de pacientes do ErgoPC. `web/gerador.html`: o gerador de laudos, arquivo único; aberto direto pelo arquivo, funciona sem o programa, como antes.
+- `tests/banco_sintetico.sql` e `tests/banco.py`: banco inventado com as tabelas do ErgoPC. Não há dado de paciente no repositório.
 - `tools/dfm2txt.py`: extrai os formulários do `ErgoPC.exe` a partir da evidência do REA (`python3 tools/dfm2txt.py ErgoPC.exe evidencia.json saida/`).
 - `.github/workflows/build.yml`: gera o `ErgoCDB.exe` de 32 bits a cada push e publica os prints das telas (exame em simulação) no ramo `prints`.
 

@@ -1,23 +1,29 @@
-"""Tira os prints das telas com um exame em simulação (paciente inventado, traçado sintético).
+"""Tira os prints das telas com um exame em simulação (pacientes inventados, traçado sintético).
 
-Uso: python tools/prints.py pasta    (precisa de: pip install playwright; playwright install chromium)
-Leva uns 6 minutos: o exame simulado anda em tempo real.
+Uso: python tools/prints.py pasta    (precisa de: pip install playwright; playwright install chromium; Firebird local)
+Leva uns 6 minutos: o exame simulado anda em tempo real. O cadastro de pacientes vem do banco de teste (tests/banco_sintetico.sql).
 """
+import os
 import sys
+import tempfile
 import threading
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+RAIZ = Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(RAIZ), str(RAIZ / 'tests')]
 
 from playwright.sync_api import sync_playwright  # noqa: E402
 
+import banco as banco_teste  # noqa: E402  (tests/banco.py)
 from ergocdb import local, server  # noqa: E402
 
 
 def main(pasta):
     pasta = Path(pasta)
     pasta.mkdir(exist_ok=True)
-    srv = server.criar_servidor(dict(local.configurar({'servidor.porta': '8766'}), exames=''))
+    banco = os.path.join(tempfile.mkdtemp(), 'teste.fdb')
+    banco_teste.criar(banco)
+    srv = server.criar_servidor(dict(local.configurar({'servidor.porta': '8766', 'ergopc.banco': banco}), exames=''))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     url, erros = 'http://127.0.0.1:8766', []
 
@@ -39,10 +45,31 @@ def main(pasta):
             pg.locator('#fase', has_text=nome).wait_for(timeout=30000)  # sem wait_for_function: a CSP da página barra eval
 
         try:
-            pg.goto(url + '/exame')
-            pg.fill('#nome', 'Paciente de demonstração')
-            pg.fill('#idade', '58')
+            # do cadastro do ErgoPC (banco de teste) para o exame novo, com a anamnese preenchida
+            pg.goto(url + '/pacientes')
+            pg.locator('#lista tbody tr').first.wait_for(timeout=15000)
+            pg.fill('#busca', 'teste um')
+            pg.locator('#situacao', has_text='1 paciente').wait_for(timeout=15000)
+            pg.click('#lista tbody button')
+            pg.locator('#anamnese dt').first.wait_for(timeout=15000)
+            foto('0-pacientes.png')
+            pg.click('#novo')
+            pg.wait_for_selector('#inicio:not([hidden])', timeout=15000)
+            for _ in range(100):
+                if pg.input_value('#nome'):
+                    break
+                pg.wait_for_timeout(100)
+            assert pg.input_value('#nome') == 'PACIENTE TESTE UM' and pg.input_value('#idade') and pg.input_value('#prontuario') == 'P-0001'
             pg.fill('#peso', '80')
+            pg.fill('#estatura', '172')
+            pg.fill('#a-indicacaoclinica', 'Dor torácica a esclarecer')
+            for campo, valor in (('assintomatico', 'Não'), ('precordialgia', 'Atípica'), ('infarto', 'Não'), ('hipertensao', 'Sim'),
+                                 ('diabetes', 'Não'), ('dislipdemia', 'Sim'), ('tabagismo', 'Ex-Tabagista')):
+                pg.select_option('#a-' + campo, valor)
+            pg.fill('#a-medicamentos', 'Medicação de demonstração 50 mg')
+            pg.select_option('#cond', 'Sedentário')
+            pg.fill('#a-responsavel', 'Médico de demonstração')
+            pg.fill('#a-crm', '00000')
             foto('1-novo-exame.png')
             pg.click('#comecar')
             fase('Repouso')
@@ -75,8 +102,20 @@ def main(pasta):
             pg.wait_for_selector('#ergo-exam option[value="0"]', state='attached', timeout=15000)
             pg.select_option('#ergo-exam', '0')
             pg.select_option('#mode', 'TE')
+            pg.locator('#ergo-anamnese-body dt', has_text='Indicação clínica').wait_for(timeout=15000)  # a anamnese do exame feito aqui
             pg.wait_for_timeout(1500)
             foto('6-laudo.png')
+            # um exame do banco do ErgoPC aberto no laudo a partir da ficha do paciente
+            pg.goto(url + '/pacientes')
+            pg.fill('#busca', 'P-0001')
+            pg.locator('#situacao', has_text='1 paciente').wait_for(timeout=15000)
+            pg.click('#lista tbody button')
+            pg.locator('#anamnese dt').first.wait_for(timeout=15000)
+            pg.click('#no-laudo')
+            pg.locator('#ergo-anamnese-body dd', has_text='CONVENIO TESTE').wait_for(timeout=15000)
+            pg.select_option('#mode', 'TE')
+            pg.wait_for_timeout(1500)
+            foto('7-laudo-do-ergopc.png')
         except Exception as e:
             erros.append('parou em: %s' % e)
             foto('erro.png')

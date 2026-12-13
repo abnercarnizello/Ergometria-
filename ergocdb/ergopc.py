@@ -7,8 +7,14 @@ import threading
 import fdb
 import fdb.ibase
 
+from .anamnese import DA_ERGOMETRIA, linhas_anamnese
+
 _carga = threading.Lock()
 ERGOMETRIA = "e.tipoexame = 'ERGOMETRIA'"  # mesmo filtro que o ErgoPC usa; a chave de EXAMES é (numeroexame, tipoexame)
+# quantos exames de ergometria cada paciente tem e a data do último
+POR_PACIENTE = ("(select x.numeropaciente as np, count(*) as qtd, max(x.data) as ultimo from exames x"
+                " where x.tipoexame = 'ERGOMETRIA' group by x.numeropaciente) r")
+PACIENTE = "p.numero, p.nome, p.datanascimento, p.sexo, p.registroclinico"
 
 
 def carregar_cliente(fbclient=None, faltam=()):
@@ -106,7 +112,39 @@ class ErgoPC:
         ex['pressao'] = self._rows(
             "select estagionome, tempo, pas, pad, fc from registrospressao"
             " where numeroexame = ? order by numeroregistro", n)
+        try:  # à parte: se o banco deste PC não tiver alguma destas colunas, o resto do exame abre do mesmo jeito
+            a = self._rows(
+                "select p.registroclinico, e.convenio, e.solicitante, e.responsavel, e.crm"
+                " from exames e left join pacientes p on p.numero = e.numeropaciente"
+                " where e.numeroexame = ? and " + ERGOMETRIA, n)[0]
+            a.update((self._rows("select " + ", ".join(DA_ERGOMETRIA) + " from ergometrias where numeroexame = ?", n) or [{}])[0])
+            ex['anamnese'] = linhas_anamnese(a, ex.get('peso'))
+        except fdb.Error as e:
+            ex['anamnese'], ex['anamnese_erro'] = [], str(e.args[0] if e.args else e)
         return ex
+
+    def pacientes(self, busca=''):
+        """Cadastro de pacientes do ErgoPC, até 50: por nome ou prontuário; sem busca, os de exame mais recente."""
+        if busca:
+            return self._rows(
+                "select first 50 " + PACIENTE + ", r.qtd, r.ultimo from pacientes p left join " + POR_PACIENTE +
+                " on r.np = p.numero where p.nome containing ? or p.registroclinico starting with ?"
+                " order by p.nome, p.datanascimento", busca, busca)
+        return self._rows(
+            "select first 50 " + PACIENTE + ", r.qtd, r.ultimo from pacientes p join " + POR_PACIENTE +
+            " on r.np = p.numero order by r.ultimo desc, p.nome")
+
+    def paciente(self, numero):
+        """Um paciente do cadastro e os exames de ergometria dele, o mais recente primeiro."""
+        p = self._rows("select " + PACIENTE + " from pacientes p where p.numero = ?", numero)
+        if not p:
+            return None
+        p[0]['exames'] = self._rows(
+            "select e.numeroexame, e.data, e.hora, g.protocolo,"
+            " case when g.laudo is not null then 1 else 0 end as tem_laudo"
+            " from exames e left join ergometrias g on g.numeroexame = e.numeroexame"
+            " where e.numeropaciente = ? and " + ERGOMETRIA + " order by e.data desc, e.hora desc", numero)
+        return p[0]
 
     def laudo(self, n):
         r = self._rows("select laudo from ergometrias where numeroexame = ?", n)

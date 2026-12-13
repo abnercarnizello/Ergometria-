@@ -131,5 +131,30 @@ assert abs(exame.vo2('Bruce', 9, 0, 0, 'M', 'Cardiopata') - 30.45) < 0.01
 assert abs(exame.vo2('Ellestad', 0, 6.0, 10) - (0.1 + 0.073) * 100 * 1.8) < 0.01
 assert all(e[i][0] < e[i + 1][0] for e in exame.PROTOCOLOS.values() for i in range(len(e) - 1))
 
+# 7. Anamnese: o servidor só aceita as opções da tela do ErgoPC e ela sai no resumo do exame feito aqui
+from ergocdb import server  # noqa: E402
+p = server._paciente({'nome': ' Teste ', 'idade': '50', 'peso': '80', 'estatura': '170', 'sexo': 'M', 'condicionamento': 'Atleta',
+                      'prontuario': 'P-1', 'nascimento': '1976-01-02', 'numero': '7',
+                      'anamnese': {'indicacaoclinica': ' Dor  torácica ', 'precordialgia': 'Típica', 'diabetes': 'talvez',
+                                   'tabagismo': 'Ex-Tabagista', 'crm': '12345', 'responsavel': 'Médico', 'fora': 'x',
+                                   'medicamentos': 'm' * 500}})
+assert p['anamnese'] == {'indicacaoclinica': 'Dor torácica', 'precordialgia': 'Típica', 'tabagismo': 'Ex-Tabagista', 'crm': '12345',
+                         'responsavel': 'Médico', 'medicamentos': 'm' * 160}, p
+assert (p['nome'], p['estatura'], p['condicionamento'], p['prontuario'], p['nascimento'], p['numero']) == ('Teste', 170, 'Atleta', 'P-1', '1976-01-02', 7)
+assert server._paciente({'idade': 50, 'condicionamento': 'Outro', 'nascimento': '02/01/1976', 'anamnese': 'x'})['anamnese'] == {}
+for ruim in ({'idade': 50, 'estatura': 300}, {'idade': 130}):
+    try:
+        server._paciente(ruim)
+        raise AssertionError('deveria recusar %r' % ruim)
+    except ValueError:
+        pass
+ex, tempo, porta = novo(**{k: v for k, v in p.items() if k not in ('nome', 'idade', 'sexo')})
+andar(ex, tempo, 12)
+ex.encerrar()
+assert ex.resumo()['anamnese'] == [
+    ['Indicação clínica', 'Dor torácica'], ['Medicamentos em uso', 'm' * 160], ['Antecedentes', 'Precordialgia: Típica'],
+    ['Fatores de risco', 'Tabagismo: Ex-Tabagista'], ['Estatura', '170 cm · IMC 27,7'], ['Condicionamento', 'Atleta'],
+    ['Prontuário', 'P-1'], ['Responsável', 'Médico · CRM 12345']], ex.resumo()['anamnese']
+
 print('ok: calibração e FC no ECG simulado, estágios e carga na esteira, registros automáticos, pressão, tela ausente, '
-      'parada, recuperação e resumo do exame')
+      'parada, recuperação, resumo do exame e anamnese')

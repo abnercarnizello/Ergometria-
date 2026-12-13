@@ -4,11 +4,11 @@ Tela **Exame** (`/exame`), no mesmo programa do gerador de laudos. **Nada disto 
 
 ## O que a tela faz
 
-1. **Novo exame**: paciente, idade, sexo, peso, protocolo e o modo (Simulação ou aparelhos de verdade). Em Simulação o ECG é sintético e a esteira é de mentira, pelos mesmos caminhos do código dos aparelhos; nada é gravado.
+1. **Novo exame**: paciente, prontuário, idade, sexo, peso, estatura, protocolo, a **anamnese** com os campos e as opções da tela de anamnese do ErgoPC (tudo opcional) e o modo (Simulação ou aparelhos de verdade). Vindo da tela **Pacientes**, nome, sexo, idade (pela data de nascimento) e prontuário chegam do cadastro do ErgoPC; a anamnese de exames anteriores não é copiada. Em Simulação o ECG é sintético e a esteira é de mentira, pelos mesmos caminhos do código dos aparelhos; nada é gravado.
 2. **Preparo**: calibra o ECG como o ErgoPC faz ao abrir o exame ([ecg-escala-filtros.md](ecg-escala-filtros.md)). Se a calibração não passa, o exame segue com aviso de que o traçado está sem escala em mV.
 3. **Repouso → Esforço → Recuperação → Encerrado**, com as 12 derivações correndo (25 mm/s, 10 mm/mV, 1 mm = 4 pontos da tela), FC, batimento médio de 16 batimentos com ST por derivação, estágios do protocolo, velocidade e inclinação que estão indo para a esteira, MET, pressão anotada à mão e registros.
 4. **Parar esteira** está sempre na tela durante o exame: manda na hora o byte de parada que o ErgoPC manda (sem rampa de descida) e, se for no esforço, passa para a recuperação.
-5. Encerrado o exame, **Fazer o laudo** abre o gerador com o exame já na lista ("feito aqui"), com FC, PA, duplo produto, duração, protocolo e MET preenchidos.
+5. Encerrado o exame, **Fazer o laudo** abre o gerador com o exame já na lista ("feito aqui"), com FC, PA, duplo produto, duração, protocolo, MET e a anamnese.
 
 ## Regras seguidas (as do ErgoPC, lidas do executável)
 
@@ -40,7 +40,7 @@ Tela **Exame** (`/exame`), no mesmo programa do gerador de laudos. **Nada disto 
 Só com aparelhos de verdade, na pasta `exames` ao lado do programa (ou a de `[aparelhos] exames=` no `ergocdb.ini`), com data e hora no nome:
 
 - `.ecg`: traçado calibrado **sem filtro**, int16 little-endian, 8 derivações intercaladas (I, II, V1 a V6), 600 por segundo, 200 unidades por mV;
-- `.json`: paciente, protocolo, registros (com o número da amostra e o ST de cada derivação), pressões, tendência de FC e o resumo;
+- `.json`: paciente com a anamnese, protocolo, registros (com o número da amostra e o ST de cada derivação), pressões, tendência de FC e o resumo;
 - `.rtf`: o laudo, quando gravado pelo gerador.
 
 **Esses arquivos têm nome de paciente e traçado: ficam no PC do exame.** A pasta `exames/` está no `.gitignore`. O exame **não é gravado no banco do ErgoPC**; o laudo chega ao ErgoPC por "Copiar p/ Micromed".
@@ -49,7 +49,8 @@ Só com aparelhos de verdade, na pasta `exames` ao lado do programa (ou a de `[a
 
 - Exame gravado no banco do ErgoPC e impressão do traçado (o formato dos blobs foi lido em [formato-gravado.md](formato-gravado.md), sem conferência contra exame real).
 - Tango+ (pressão automática): os comandos foram lidos, a resposta só em parte.
-- Fases de pré-esforço com manobras e de treino; protocolos de rampa, de bicicleta e os que o usuário cria no ErgoPC; pacientes vindos do cadastro do ErgoPC.
+- Fases de pré-esforço com manobras e de treino; protocolos de rampa, de bicicleta e os que o usuário cria no ErgoPC.
+- Anamnese: não dá para corrigir depois de aberto o exame; FC submáxima e VVM da tela do ErgoPC não entram; nada da anamnese nem do paciente é gravado no banco do ErgoPC (paciente novo continua sendo cadastrado no ErgoPC). O condicionamento só muda o VO2 no Bruce, e só Sedentário e Cardiopata; Ativo e Atleta usam a fórmula padrão.
 - Outros modelos de esteira além da família KT.
 - Detecção de arritmia, alarme de FC e qualquer interpretação automática do ST: a tela só mostra as medidas.
 

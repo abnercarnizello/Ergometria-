@@ -12,14 +12,15 @@
 html,body{height:100%}
 body{margin:0;display:flex;flex-direction:column;min-width:1100px}
 ::selection{background:#cfe6e2}
-button,input,select{font:inherit}
+button,input,select,textarea{font:inherit}
 button,select{cursor:pointer}
 button{border:1px solid #c3cfd1;background:#fff;border-radius:6px;padding:9px 14px;color:var(--ink);transition:background-color .15s,border-color .15s}
 button:hover{background:#edf4f3}
 button:active{background:#dfecea}
 button:disabled{cursor:default;color:#8b9a9e;background:#f4f6f6;border-color:var(--line)}
 :focus-visible{outline:2px solid #188077;outline-offset:2px}
-input,select{width:100%;border:1px solid #c3cfd1;background:#fff;color:#213139;border-radius:5px;padding:9px 10px;min-width:0}
+input,select,textarea{width:100%;border:1px solid #c3cfd1;background:#fff;color:#213139;border-radius:5px;padding:9px 10px;min-width:0}
+textarea{display:block;resize:vertical;min-height:64px;line-height:1.35}
 input:not(:placeholder-shown):invalid{border-color:var(--danger)}
 label,.rotulo{display:block;font-size:13px;color:var(--muted);margin-bottom:5px}
 h1,h2,p,dl,dd{margin:0}
@@ -46,10 +47,16 @@ nav a[aria-current]{background:#e3efed;color:var(--ink);font-weight:600}
 .aviso.erro{background:#fde7e4;color:#7a1610;font-weight:600}
 
 /* começo: dados do paciente e protocolo */
-#inicio{max-width:980px;width:100%;margin:28px auto;padding:0 20px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:36px;align-items:start}
+#inicio{max-width:1180px;width:100%;margin:24px auto;padding:0 20px 28px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:40px;align-items:start}
 #inicio h2{font-size:22px;font-weight:600;letter-spacing:-.4px;color:var(--ink);margin-bottom:18px}
+.titulo{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.titulo a{font-size:14px;color:var(--accent)}
+fieldset{border:0;padding:0;margin:0;min-width:0}
+legend{padding:0;font-size:13px;font-weight:600;color:var(--ink);margin-bottom:8px}
+.campos .campos{gap:10px 12px}
+.compacto select{padding:7px 8px}
 .campos{display:grid;grid-template-columns:repeat(6,1fr);gap:14px 12px}
-.c6{grid-column:span 6}.c3{grid-column:span 3}.c2{grid-column:span 2}
+.c6{grid-column:span 6}.c4{grid-column:span 4}.c3{grid-column:span 3}.c2{grid-column:span 2}
 .opcoes{display:flex;border:1px solid #c3cfd1;border-radius:6px;overflow:hidden;background:#fff}
 .opcoes label{flex:1;margin:0;text-align:center;padding:9px 6px;font-size:14px;color:var(--ink);cursor:pointer;border-left:1px solid #c3cfd1}
 .opcoes label:first-of-type{border-left:0}
@@ -60,7 +67,7 @@ nav a[aria-current]{background:#e3efed;color:var(--ink);font-weight:600}
 .nota{font-size:13px;color:var(--muted);line-height:1.45;margin-top:6px}
 #comecar{margin-top:22px;padding:12px 22px;font-size:16px}
 #erro-inicio{color:#7a1610;font-size:14px;margin-top:12px;font-weight:600}
-#estagios-previa{width:100%;border-collapse:collapse;font-size:14px}
+#estagios-previa{width:100%;border-collapse:collapse;font-size:14px;margin-top:26px}
 #estagios-previa caption{text-align:left;font-size:13px;color:var(--muted);padding-bottom:8px}
 #estagios-previa th{font-weight:400;color:var(--muted);font-size:13px;text-align:right;padding:5px 0;border-bottom:1px solid var(--line)}
 #estagios-previa td{text-align:right;padding:6px 0;border-bottom:1px solid #e8eded}
@@ -139,7 +146,7 @@ a.botao{display:inline-block;border-radius:6px;padding:11px 16px;text-decoration
 <body>
 <header>
  <h1>ErgoCDB</h1>
- <nav aria-label="Telas do programa"><a href="/exame" aria-current="page">Exame</a><a href="/">Laudo</a><a id="pacs" target="_blank" rel="noopener noreferrer" hidden>PACS</a></nav>
+ <nav aria-label="Telas do programa"><a href="/pacientes">Pacientes</a><a href="/exame" aria-current="page">Exame</a><a href="/">Laudo</a><a id="pacs" target="_blank" rel="noopener noreferrer" hidden>PACS</a></nav>
  <span class="chip" id="modo"></span>
 </header>
 <div class="avisos" aria-live="assertive">
@@ -151,14 +158,15 @@ a.botao{display:inline-block;border-radius:6px;padding:11px 16px;text-decoration
 
 <form id="inicio" hidden autocomplete="off">
  <div>
-  <h2>Novo exame</h2>
+  <div class="titulo"><h2>Novo exame</h2><a href="/pacientes">Buscar no cadastro do ErgoPC</a></div>
   <div class="campos">
-   <div class="c6"><label for="nome">Paciente</label><input id="nome" maxlength="80"></div>
+   <div class="c4"><label for="nome">Paciente</label><input id="nome" maxlength="80"></div>
+   <div class="c2"><label for="prontuario">Prontuário</label><input id="prontuario" maxlength="15"></div>
    <div class="c2"><label for="idade">Idade</label><input id="idade" placeholder=" " type="number" min="1" max="120" inputmode="numeric" required></div>
    <div class="c2"><label for="peso">Peso (kg)</label><input id="peso" placeholder=" " type="number" min="1" max="400" step="0.1" inputmode="decimal"></div>
-   <div class="c2"><span class="rotulo">Sexo</span><div class="opcoes"><input type="radio" name="sexo" id="sexo-m" value="M" checked><label for="sexo-m">Masculino</label><input type="radio" name="sexo" id="sexo-f" value="F"><label for="sexo-f">Feminino</label></div></div>
+   <div class="c2"><label for="estatura">Estatura (cm)</label><input id="estatura" placeholder=" " type="number" min="30" max="250" inputmode="numeric"></div>
+   <div class="c3"><span class="rotulo">Sexo</span><div class="opcoes"><input type="radio" name="sexo" id="sexo-m" value="M" checked><label for="sexo-m">Masculino</label><input type="radio" name="sexo" id="sexo-f" value="F"><label for="sexo-f">Feminino</label></div></div>
    <div class="c3"><label for="protocolo">Protocolo</label><select id="protocolo"></select></div>
-   <div class="c3"><label for="cond">Perfil para o VO2 (só no Bruce)</label><select id="cond"><option value="">Ativo</option><option>Sedentário</option><option>Cardiopata</option></select></div>
    <div class="c6"><span class="rotulo">Aparelhos</span>
     <div class="opcoes"><input type="radio" name="modo" id="modo-sim" value="1" checked><label for="modo-sim">Simulação, sem aparelhos</label><input type="radio" name="modo" id="modo-real" value=""><label for="modo-real">ECG e esteira de verdade</label></div>
     <p class="nota" id="nota-modo"></p>
@@ -166,8 +174,39 @@ a.botao{display:inline-block;border-radius:6px;padding:11px 16px;text-decoration
   </div>
   <button class="primary" id="comecar">Abrir o exame</button>
   <p id="erro-inicio" role="alert" hidden></p>
+  <table id="estagios-previa"><caption></caption><thead><tr><th scope="col">Estágio</th><th scope="col">Até</th><th scope="col">km/h</th><th scope="col">%</th></tr></thead><tbody></tbody></table>
  </div>
- <table id="estagios-previa"><caption></caption><thead><tr><th scope="col">Estágio</th><th scope="col">Até</th><th scope="col">km/h</th><th scope="col">%</th></tr></thead><tbody></tbody></table>
+ <div>
+  <h2>Anamnese</h2>
+  <div class="campos" id="anamnese">
+   <div class="c6"><label for="a-indicacaoclinica">Indicação clínica</label><input id="a-indicacaoclinica" maxlength="80"></div>
+   <fieldset class="c6 compacto"><legend>Antecedentes</legend><div class="campos">
+    <div class="c2"><label for="a-assintomatico">Assintomático</label><select id="a-assintomatico"><option value="">–</option><option>Sim</option><option>Não</option></select></div>
+    <div class="c2"><label for="a-precordialgia">Precordialgia</label><select id="a-precordialgia"><option value="">–</option><option>Nenhuma</option><option>Atípica</option><option>Típica</option></select></div>
+    <div class="c2"><label for="a-infarto">Infarto</label><select id="a-infarto"><option value="">–</option><option>Sim</option><option>Não</option></select></div>
+    <div class="c2"><label for="a-revascularizacao">Revascularização</label><select id="a-revascularizacao"><option value="">–</option><option>Sim</option><option>Não</option></select></div>
+    <div class="c2"><label for="a-valvopatia">Valvopatia</label><select id="a-valvopatia"><option value="">–</option><option>Sim</option><option>Não</option></select></div>
+    <div class="c2"><label for="a-cinecoronariografia">Cinecoronariografia</label><select id="a-cinecoronariografia"><option value="">–</option><option>Sim</option><option>Não</option></select></div>
+   </div></fieldset>
+   <fieldset class="c6 compacto"><legend>Fatores de risco</legend><div class="campos">
+    <div class="c2"><label for="a-diabetes">Diabete</label><select id="a-diabetes"><option value="">–</option><option>Sim</option><option>Não</option></select></div>
+    <div class="c2"><label for="a-hipertensao">Hipertensão</label><select id="a-hipertensao"><option value="">–</option><option>Sim</option><option>Não</option></select></div>
+    <div class="c2"><label for="a-dislipdemia">Dislipidemia</label><select id="a-dislipdemia"><option value="">–</option><option>Sim</option><option>Não</option></select></div>
+    <div class="c2"><label for="a-tabagismo">Tabagismo</label><select id="a-tabagismo"><option value="">–</option><option>Tabagista</option><option>Ex-Tabagista</option><option>Não</option></select></div>
+    <div class="c2"><label for="a-obesidade">Obesidade</label><select id="a-obesidade"><option value="">–</option><option>Obesidade</option><option>Sobrepeso</option><option>Não</option></select></div>
+    <div class="c2"><label for="a-estresse">Estresse</label><select id="a-estresse"><option value="">–</option><option>Sim</option><option>Não</option></select></div>
+   </div></fieldset>
+   <div class="c6"><label for="a-fatoresfamiliares">Risco familiar</label><input id="a-fatoresfamiliares" maxlength="160"></div>
+   <div class="c3"><label for="a-avaliacaoinicial">Avaliação clínica inicial</label><textarea id="a-avaliacaoinicial" maxlength="160" rows="3"></textarea></div>
+   <div class="c3"><label for="a-medicamentos">Medicamentos em uso</label><textarea id="a-medicamentos" maxlength="160" rows="3"></textarea></div>
+   <div class="c2"><label for="cond">Condicionamento</label><select id="cond"><option value="">–</option><option>Sedentário</option><option>Ativo</option><option>Atleta</option><option>Cardiopata</option></select></div>
+   <div class="c2"><label for="a-convenio">Convênio</label><input id="a-convenio" maxlength="60"></div>
+   <div class="c2"><label for="a-solicitante">Solicitante</label><input id="a-solicitante" maxlength="60"></div>
+   <div class="c4"><label for="a-responsavel">Médico responsável</label><input id="a-responsavel" maxlength="60"></div>
+   <div class="c2"><label for="a-crm">CRM</label><input id="a-crm" maxlength="15"></div>
+  </div>
+  <p class="nota">Tudo opcional. Fica guardada com o exame feito aqui e aparece na tela do laudo. No Bruce, Sedentário e Cardiopata mudam a fórmula do VO2.</p>
+ </div>
 </form>
 
 <main id="sala" hidden>
@@ -270,14 +309,34 @@ function notaModo() {
 }
 $('protocolo').onchange = previa;
 $('modo-sim').onchange = $('modo-real').onchange = notaModo;
+let cadastro = {numero: 0, nascimento: ''};  // paciente que veio do cadastro do ErgoPC
+const DO_MEDICO = ['responsavel', 'crm'];  // ficam lembrados neste navegador de um exame para o outro
+function lembrarMedico() { try { for (const c of DO_MEDICO) $('a-' + c).value = localStorage.getItem('ergocdb-' + c) || ''; } catch (err) {} }
+$('nome').oninput = () => { cadastro = {numero: 0, nascimento: ''}; };
+async function doCadastro(numero) {
+ try {
+  const p = await api('/api/paciente/' + numero), nasc = /^(\d{4})-(\d\d)-(\d\d)/.exec(p.datanascimento || '');
+  $('nome').value = p.nome || ''; $('prontuario').value = p.registroclinico || '';
+  if (/^F/i.test(p.sexo || '')) $('sexo-f').checked = true; else if (p.sexo) $('sexo-m').checked = true;
+  if (nasc) {
+   const hoje = new Date(), anos = hoje.getFullYear() - nasc[1] - (hoje.getMonth() + 1 < +nasc[2] || (hoje.getMonth() + 1 === +nasc[2] && hoje.getDate() < +nasc[3]) ? 1 : 0);
+   if (anos > 0 && anos <= 120) $('idade').value = anos;
+  }
+  cadastro = {numero: p.numero, nascimento: nasc ? nasc[0] : ''};
+  $('peso').focus();
+ } catch (err) { mostrar('erro-inicio', 'Não consegui ler o paciente no cadastro do ErgoPC. ' + err.message); }
+}
 $('inicio').onsubmit = async ev => {
  ev.preventDefault();
- const b = $('comecar');
+ const b = $('comecar'), anamnese = {};
+ for (const el of $('anamnese').querySelectorAll('[id^="a-"]')) anamnese[el.id.slice(2)] = el.value;
  b.disabled = true; b.textContent = 'Abrindo…'; mostrar('erro-inicio', '');
  try {
   await api('/api/vivo', post({cmd: 'novo', simulado: $('modo-sim').checked, protocolo: $('protocolo').value,
-   paciente: {nome: $('nome').value, idade: $('idade').value, peso: $('peso').value, sexo: $('sexo-f').checked ? 'F' : 'M', condicionamento: $('cond').value}}));
+   paciente: {nome: $('nome').value, idade: $('idade').value, peso: $('peso').value, estatura: $('estatura').value, sexo: $('sexo-f').checked ? 'F' : 'M',
+    condicionamento: $('cond').value, prontuario: $('prontuario').value, numero: cadastro.numero, nascimento: cadastro.nascimento, anamnese: anamnese}}));
   querNovo = false; n = 0; vMedia = -1; fila = [];
+  try { for (const c of DO_MEDICO) localStorage.setItem('ergocdb-' + c, $('a-' + c).value); } catch (err) {}
  } catch (err) { mostrar('erro-inicio', 'O exame não abriu. ' + err.message); }
  b.disabled = false; b.textContent = 'Abrir o exame';
 };
@@ -485,7 +544,12 @@ $('parar').onclick = () => cmd('parar_esteira');
 $('menos').onclick = () => cmd('velocidade', {kmh: Math.max(0, e.alvo_kmh - .5)});
 $('mais').onclick = () => cmd('velocidade', {kmh: e.alvo_kmh + .5});
 $('f-rede').onchange = $('f-musc').onchange = () => cmd('filtros', {rede: $('f-rede').checked, muscular: $('f-musc').checked});
-$('novo').onclick = () => { querNovo = true; aplicar(e); $('nome').focus(); };
+$('novo').onclick = () => {  // formulário limpo: a anamnese de um paciente não pode sobrar para o seguinte
+ const real = $('modo-real').checked, prot = $('protocolo').value;
+ $('inicio').reset(); cadastro = {numero: 0, nascimento: ''};
+ $('modo-real').checked = real; $('protocolo').value = prot; lembrarMedico(); previa(); notaModo();
+ querNovo = true; aplicar(e); $('nome').focus();
+};
 $('form-pa').onsubmit = async ev => {
  ev.preventDefault(); mostrar('erro-pa', '');
  try { await api('/api/vivo', post({cmd: 'pressao', pas: $('pas').value, pad: $('pad').value})); $('pas').value = $('pad').value = ''; }
@@ -498,6 +562,13 @@ $('form-pa').onsubmit = async ev => {
  if (/^https?:\/\//.test(cfg.pacs || '')) { $('pacs').href = cfg.pacs; $('pacs').hidden = false; }
  if (cfg.windows === false) { $('modo-real').disabled = true; $('modo-real').nextElementSibling.title = 'O ECG USB só abre no Windows.'; }
  previa(); notaModo();
+ lembrarMedico();
+ const np = new URLSearchParams(location.search).get('paciente');
+ if (/^\d+$/.test(np || '')) {
+  await doCadastro(np);
+  // exame anterior já encerrado: vai direto para o novo; exame em andamento continua na tela
+  try { querNovo = (await api('/api/vivo')).fase === 'fim'; } catch (err) {}
+ }
  requestAnimationFrame(quadro);
  consultar();
 })();

@@ -12,7 +12,7 @@ import os
 import threading
 import time
 
-from . import ecg, medidas
+from . import anamnese, ecg, medidas
 from .esteira import POR_CENTO, POR_KMH
 
 MPH = 1.60934
@@ -362,6 +362,9 @@ class Exame:
                 'dpmaxaval': max((x['dp'] for x in esf), default=0),
                 'metmaxaval': round(self.met_max, 1), 'vo2max': round(self.met_max * 3.5, 1),
                 'escoreduke': None, 'respostapas': '', 'respostapad': '',
+                'anamnese': anamnese.linhas_anamnese(dict(p.get('anamnese') or {}, estatura=p.get('estatura'),
+                                                        condicionamento=p.get('condicionamento'),
+                                                        registroclinico=p.get('prontuario')), p.get('peso')),
                 'pressao': [{'estagionome': x['estagio'], 'tempo': _relogio(x['t']), 'pas': x['pas'], 'pad': x['pad'], 'fc': x['fc']}
                             for x in self.pressoes]}
 

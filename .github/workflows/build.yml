@@ -37,6 +37,7 @@ jobs:
             }
             if (-not $ok) { throw 'O ErgoCDB.exe não entregou a página.' }
             if ((Invoke-WebRequest http://127.0.0.1:8765/exame -UseBasicParsing).Content -notmatch 'id="sala"') { throw 'O ErgoCDB.exe não entregou a tela do exame.' }
+            if ((Invoke-WebRequest http://127.0.0.1:8765/pacientes -UseBasicParsing).Content -notmatch 'id="busca"') { throw 'O ErgoCDB.exe não entregou a tela de pacientes.' }
             # exame em simulação dentro do .exe: calibra, mede a FC do traçado sintético e para
             $h = @{ 'X-Ergo' = '1' }
             Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8765/api/vivo -Headers $h -ContentType 'application/json' -Body '{"cmd":"novo","simulado":true,"protocolo":"Bruce","paciente":{"idade":50}}' | Out-Null
@@ -52,7 +53,7 @@ jobs:
           if ($saida -notmatch 'COM250' -or $saida -match 'No module named') { throw "A bancada não abriu como esperado: $saida" }
           exit 0
 
-  # Prints das telas com o exame em simulação (paciente inventado), publicados no ramo "prints" para conferência visual
+  # Prints das telas com o exame em simulação (pacientes inventados), publicados no ramo "prints" para conferência visual
   prints:
     runs-on: ubuntu-latest
     permissions:
@@ -64,7 +65,10 @@ jobs:
           python-version: '3.12'
       - run: pip install -r requirements.txt playwright
       - run: playwright install --with-deps chromium
+      # Firebird local, só para o banco de teste inventado (tests/banco_sintetico.sql)
+      - run: sudo apt-get update && sudo apt-get install -y firebird3.0-server-core libfbclient2
       - run: python tests/teste_exame.py
+      - run: python tests/teste.py
       - run: python tools/prints.py prints
       - name: Publica no ramo prints
         if: always()

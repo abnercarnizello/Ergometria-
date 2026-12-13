@@ -15,6 +15,7 @@ sys.path.insert(0, str(RAIZ))
 
 import fdb  # noqa: E402
 from ergocdb import ergopc, local, server  # noqa: E402
+import banco as banco_teste  # noqa: E402  (tests/banco.py)
 
 # 1. DBC.INI do ErgoPC -> endereços do banco
 pasta = r'C:\Program Files (x86)\Micromed\ErgoPC'
@@ -38,17 +39,7 @@ except RuntimeError as e:
 with tempfile.TemporaryDirectory() as tmp:
     # 3. banco temporário com o esquema inventado
     banco = os.path.join(tmp, 'teste.fdb')
-    con = fdb.create_database(dsn=banco, user='SYSDBA', password='masterkey')
-    for comando in (RAIZ / 'tests' / 'banco_sintetico.sql').read_text(encoding='utf-8').split(';'):
-        comando = '\n'.join(l for l in comando.splitlines() if not l.startswith('--')).strip()
-        if comando.upper() == 'COMMIT':
-            con.commit()
-        elif comando:
-            con.cursor().execute(comando)
-    # nome com acento gravado em bytes cp1252, como o ErgoPC grava (conexão sem charset)
-    con.cursor().execute('update pacientes set nome = ? where numero = 2', ('PACIENTE AÇÃO DOIS'.encode('cp1252'),))
-    con.commit()
-    con.close()
+    banco_teste.criar(banco)
 
     # 4. servidor numa porta livre, área de transferência em arquivo
     clip = os.path.join(tmp, 'clip.rtf')
@@ -80,9 +71,9 @@ with tempfile.TemporaryDirectory() as tmp:
 
     # lista: só ergometrias, a mais recente primeiro
     st, exames = pedir('GET', '/api/exames')
-    assert st == 200 and [e['numeroexame'] for e in exames] == [103, 102, 101], exames
+    assert st == 200 and [e['numeroexame'] for e in exames] == [103, 102, 101, 100], exames
     assert exames[1]['nome'] == 'PACIENTE AÇÃO DOIS' and exames[2]['data'] == '2026-12-11' and exames[2]['hora'] == '09:41:00'
-    assert [e['tem_laudo'] for e in exames] == [0, 0, 0]
+    assert [e['tem_laudo'] for e in exames] == [0, 0, 0, 0]
 
     # exame: leitura completa
     st, ex = pedir('GET', '/api/exame/101')
@@ -91,8 +82,35 @@ with tempfile.TemporaryDirectory() as tmp:
     assert (ex['peso'], ex['escoreduke'], ex['respostapas'], ex['duracaodaprova'], ex['protocolo']) == (78.5, 7, 'Normal', '00:09:12', 'Bruce')
     assert [(p['estagionome'], p['tempo'], p['pas'], p['pad'], p['fc']) for p in ex['pressao']] == \
         [('Repouso', '00:00:00', 130, 80, 68), ('Estagio 1', '00:03:00', 150, 80, 102), ('Estagio 3', '00:09:00', 190, 85, 141)]
+    assert ex['anamnese'] == [
+        ['Indicação clínica', 'Dor torácica a esclarecer'], ['Avaliação clínica inicial', 'Assintomatico no repouso'],
+        ['Medicamentos em uso', 'Farmaco de teste 50 mg'], ['Antecedentes', 'Assintomático: Não · Precordialgia: Atípica · Infarto: Não'],
+        ['Fatores de risco', 'Diabete: Sim · Hipertensão: Sim · Tabagismo: Ex-Tabagista · Obesidade: Sobrepeso'],
+        ['Risco familiar', 'Pai com doenca coronaria'], ['Estatura', '170 cm · IMC 27,2'], ['Condicionamento', 'Ativo'],
+        ['Prontuário', 'P-0001'], ['Convênio', 'CONVENIO TESTE'], ['Solicitante', 'SOLICITANTE TESTE'],
+        ['Responsável', 'MEDICO DE TESTE · CRM 00000']], ex['anamnese']
     st, ex = pedir('GET', '/api/exame/103')            # exame aberto, ainda sem ergometria
     assert st == 200 and ex['nome'] == 'PACIENTE SEM ERGOMETRIA' and 'fcmaxaval' not in ex and ex['pressao'] == []
+    assert ex['anamnese'] == [] and 'anamnese_erro' not in ex
+    assert pedir('GET', '/api/exame/102')[1]['anamnese'] == [['Prontuário', 'P-0002']]
+
+    # cadastro de pacientes: sem busca, os de ergometria mais recente; busca por nome (sem ligar para maiúsculas) ou prontuário
+    st, pacs = pedir('GET', '/api/pacientes')
+    assert st == 200 and [(p['numero'], p['qtd'], p['ultimo']) for p in pacs] == [(2, 1, '2026-12-12'), (3, 1, '2026-12-12'), (1, 2, '2026-12-11')], pacs
+    assert pacs[2] == {'numero': 1, 'nome': 'PACIENTE TESTE UM', 'datanascimento': '1960-03-15', 'sexo': 'Masculino',
+                       'registroclinico': 'P-0001', 'qtd': 2, 'ultimo': '2026-12-11'}
+    assert [p['numero'] for p in pedir('GET', '/api/pacientes?q=teste')[1]] == [1]
+    assert [p['numero'] for p in pedir('GET', '/api/pacientes?q=A%C3%87%C3%83O')[1]] == [2]        # acento, como o ErgoPC grava
+    assert [(p['numero'], p['qtd']) for p in pedir('GET', '/api/pacientes?q=cadastro+sem')[1]] == [(4, None)]  # nunca fez exame
+    assert [p['numero'] for p in pedir('GET', '/api/pacientes?q=P-0002')[1]] == [2]
+    assert pedir('GET', "/api/pacientes?q=x'%20or%201=1--")[1] == []                              # a busca vai como parâmetro
+    st, pac = pedir('GET', '/api/paciente/1')
+    assert st == 200 and pac['nome'] == 'PACIENTE TESTE UM' and pac['datanascimento'] == '1960-03-15'
+    assert [(x['numeroexame'], x['data'], x['protocolo'], x['tem_laudo']) for x in pac['exames']] == \
+        [(101, '2026-12-11', 'Bruce', 0), (100, '2025-06-01', 'Bruce', 0)], pac   # o exame 104 não é ergometria
+    assert pedir('GET', '/api/paciente/4')[1]['exames'] == [] and pedir('GET', '/api/paciente/999')[0] == 404
+    st, pagina = pedir('GET', '/pacientes')
+    assert st == 200 and b'id="busca"' in pagina
     assert pedir('GET', '/api/exame/104')[0] == 404     # não é ergometria
     assert pedir('GET', '/api/exame/999')[0] == 404
 
@@ -112,7 +130,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert pedir('POST', '/api/exame/101/laudo', {'rtf': rtf}, Origin='http://127.0.0.1:%d' % porta) == (200, {'ok': True})
     assert db.laudo(101) == rtf
     assert pedir('POST', '/api/exame/103/laudo', {'rtf': rtf})[0] == 404   # sem registro de ergometria
-    assert [e['tem_laudo'] for e in pedir('GET', '/api/exames')[1]] == [0, 0, 1]
+    assert [e['tem_laudo'] for e in pedir('GET', '/api/exames')[1]] == [0, 0, 1, 0]
 
     # área de transferência (em arquivo fora do Windows)
     assert pedir('POST', '/api/clipboard', {'rtf': rtf, 'texto': 'Laudo de teste'}) == (200, {'ok': True})
@@ -125,7 +143,8 @@ with tempfile.TemporaryDirectory() as tmp:
     threading.Thread(target=srv2.serve_forever, daemon=True).start()
     st, erro = pedir('GET', '/api/exames')
     assert st == 500 and 'Firebird não abriu o banco' in erro['erro'], erro
+    assert pedir('GET', '/api/pacientes')[0] == 500 and pedir('GET', '/pacientes')[0] == 200
     srv2.shutdown()
     srv.shutdown()
 
-print('ok: DBC.INI, lista, exame, laudo gravado e relido, recusas de Host e origem, área de transferência')
+print('ok: DBC.INI, lista, exame com anamnese, cadastro de pacientes, laudo gravado e relido, recusas de Host e origem, área de transferência')
