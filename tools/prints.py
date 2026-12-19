@@ -105,7 +105,7 @@ def main(pasta):
             # Fazer o laudo abre o Laudo já no exame feito aqui, em Medicina nuclear, com a FC da injeção: pronto para copiar
             pg.click('#laudar')
             pg.locator('#ergo-anamnese-body dt', has_text='Indicação clínica').wait_for(timeout=15000)  # a anamnese do exame feito aqui
-            assert 'feito aqui' in pg.locator('#ergo-exam option:checked').inner_text()
+            assert 'Feito aqui' in pg.locator('#ergo-exam option:checked').inner_text()
             assert pg.input_value('#mode') == 'NM' and int(pg.input_value('#fc')) > 90 and pg.input_value('#fcPercent')
             pg.locator('#status', has_text='Pronto para conferir').wait_for(timeout=15000)
             pg.click('#micromed')  # nada pendente: a cópia para o ErgoPC passa
@@ -128,6 +128,7 @@ def main(pasta):
             pg.reload()  # o tipo escolhido fica para a próxima vez
             pg.locator('#ergo-anamnese-body dd', has_text='CONVENIO TESTE').wait_for(timeout=15000)
             assert pg.input_value('#mode') == 'TE'
+            pg.keyboard.press('Control+Home')  # volta ao topo para o print
             pg.wait_for_timeout(1500)
             foto('7-laudo-do-ergopc.png')
             # exame do ErgoPC em que a tabela de PA tem FC acima da FC máx. gravada: o laudo avisa antes de copiar
