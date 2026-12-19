@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from ergocdb import esteira, exame, simulado  # noqa: E402
+from ergocdb import esteira, exame, local, simulado  # noqa: E402
 
 
 class Tempo:
@@ -76,6 +76,12 @@ andar(ex, tempo, 40)
 assert ex.estagio == 1 and ex.registros[-1]['motivo'] == 'fim do estágio' and ex.registros[-1]['estagio'] == 'Estágio 1'
 assert (round(porta.kmh, 1), porta.pct) == (4.0, 12), (porta.kmh, porta.pct)
 assert ex.med.fc > 95 and ex.fc_max >= ex.med.fc - 2 and ex.pressoes[-1]['dp'] == 150 * ex.pressoes[-1]['fc']
+# injeção do radiofármaco: guarda o momento e a FC, faz um registro; marcar de novo substitui
+assert ex.estado()['injecao'] is None and ex.resumo()['fc_injecao'] == 0
+ex.marcar_injecao()
+assert ex.injecao == {'t': ex._t(), 'estagio': 'Estágio 2', 'fc': ex.med.fc} and ex.registros[-1]['motivo'] == 'injeção'
+assert ex.estado()['injecao']['fc'] == ex.resumo()['fc_injecao'] == ex.med.fc > 95
+assert ex.estado()['formula'] == 'Bruce, pelo tempo de esforço'
 
 # 3. A tela parou de consultar: a carga não sobe; quando volta, o protocolo segue de onde estava
 antes = ex.t_prot
@@ -97,6 +103,11 @@ ex.velocidade(2)
 andar(ex, tempo, 215)
 assert porta.kmh == 2.0 and [r['t'] for r in ex.registros if r['motivo'] == 'recuperação'] == [60, 120, 240]
 ex.pressao(140, 80)
+try:
+    ex.marcar_injecao()
+    raise AssertionError('injeção fora do esforço')
+except ValueError:
+    pass
 ex.encerrar()
 assert ex.fase == 'fim' and porta.paradas == 2 and ex.kt is None and not ex.erro
 r = ex.resumo()
@@ -130,6 +141,22 @@ assert abs(exame.vo2('Bruce', 9, 0, 0, 'M', '') - 34.21) < 0.01 and abs(exame.vo
 assert abs(exame.vo2('Bruce', 9, 0, 0, 'M', 'Cardiopata') - 30.45) < 0.01
 assert abs(exame.vo2('Ellestad', 0, 6.0, 10) - (0.1 + 0.073) * 100 * 1.8) < 0.01
 assert all(e[i][0] < e[i + 1][0] for e in exame.PROTOCOLOS.values() for i in range(len(e) - 1))
+# as outras opções de Configurar VO2 do ErgoPC: ACSM caminhada dá 4,6 MET no estágio 1 do Bruce e 7,0 no 2, sem crescer no estágio
+assert abs(exame.vo2('Bruce', 1, 2.7, 10, formulas=(3, 0)) / 3.5 - 4.6) < 0.05
+assert exame.vo2('Bruce', 1, 2.7, 10, formulas=(3, 0)) == exame.vo2('Bruce', 2.9, 2.7, 10, formulas=(3, 0))
+assert abs(exame.vo2('Bruce', 4, 4.0, 12, formulas=(3, 0)) / 3.5 - 7.0) < 0.05 and abs(exame.vo2('Bruce', 9, 0, 0, formulas=(1, 0)) - 29.083) < 0.01
+assert abs(exame.vo2('Bruce', 4, 4.0, 12, formulas=(2, 0)) - (0.2 * 66.667 + 0.9 * 66.667 * 0.12 + 3.5)) < 0.01
+assert abs(exame.vo2('Ellestad', 0, 6.0, 10, formulas=(0, 2)) - (0.1 * 100 + 1.8 * 100 * 0.1 + 3.5)) < 0.01
+# a opção vem do WinEPC.ini do ErgoPC; valor fora das opções ou arquivo sem a chave: a de fábrica
+assert local.formulas_vo2('[Protocolo]\r\nFormulaVO2Bruce=3\r\nFormulaVO2Outros=1\r\n') == (3, 1)
+assert local.formulas_vo2('[Protocolo]\nFormulaVO2Bruce=7\nFormulaVO2Outros=x\n') == (0, 0) == local.formulas_vo2('')
+ex, tempo, porta = novo()
+ex.formulas = (3, 0)
+andar(ex, tempo, 12)
+ex.esforco()
+andar(ex, tempo, 30)
+assert abs(ex.met() - 4.6) < 0.05 and ex.estado()['formula'] == 'ACSM caminhada'
+ex.encerrar()
 
 # 7. Anamnese: o servidor só aceita as opções da tela do ErgoPC e ela sai no resumo do exame feito aqui
 from ergocdb import server  # noqa: E402

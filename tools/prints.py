@@ -23,6 +23,7 @@ def main(pasta):
     pasta.mkdir(exist_ok=True)
     banco = os.path.join(tempfile.mkdtemp(), 'teste.fdb')
     banco_teste.criar(banco)
+    os.environ['ERGOCDB_CLIPBOARD'] = os.path.join(os.path.dirname(banco), 'clip.rtf')  # fora do Windows a cópia vai para arquivo
     srv = server.criar_servidor(dict(local.configurar({'servidor.porta': '8766', 'ergopc.banco': banco}), exames=''))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     url, erros = 'http://127.0.0.1:8766', []
@@ -80,7 +81,10 @@ def main(pasta):
             fase('Esforço')
             pg.wait_for_timeout(150000)
             pressao(140, 80)
-            pg.wait_for_timeout(58000)  # estágio 2
+            pg.wait_for_timeout(50000)  # estágio 2
+            pg.click('#injecao')  # radiofármaco injetado: a FC deste momento vai para o laudo
+            pg.locator('#inj', has_text='bpm').wait_for(timeout=15000)
+            pg.wait_for_timeout(8000)
             foto('3-esforco.png')
             pg.set_viewport_size({'width': 1366, 'height': 660})  # monitor pequeno, com a moldura do navegador
             pg.select_option('#ganho', '20')  # 5 mm/mV, para as derivações não se cruzarem na tela baixa
@@ -98,12 +102,15 @@ def main(pasta):
             fase('Encerrado')
             pg.wait_for_timeout(1500)
             foto('5-encerrado.png')
+            # Fazer o laudo abre o Laudo já no exame feito aqui, em Medicina nuclear, com a FC da injeção: pronto para copiar
             pg.click('#laudar')
-            pg.wait_for_selector('#ergo-exam option[value="0"]', state='attached', timeout=15000)
-            pg.select_option('#ergo-exam', '0')
-            pg.select_option('#mode', 'TE')
             pg.locator('#ergo-anamnese-body dt', has_text='Indicação clínica').wait_for(timeout=15000)  # a anamnese do exame feito aqui
-            pg.wait_for_timeout(1500)
+            assert 'feito aqui' in pg.locator('#ergo-exam option:checked').inner_text()
+            assert pg.input_value('#mode') == 'NM' and int(pg.input_value('#fc')) > 90 and pg.input_value('#fcPercent')
+            pg.locator('#status', has_text='Pronto para conferir').wait_for(timeout=15000)
+            pg.click('#micromed')  # nada pendente: a cópia para o ErgoPC passa
+            pg.locator('#toast', has_text='Laudo copiado').wait_for(timeout=15000)
+            pg.wait_for_timeout(5000)  # o aviso some
             foto('6-laudo.png')
             # um exame do banco do ErgoPC aberto no laudo a partir da ficha do paciente
             pg.goto(url + '/pacientes')
@@ -113,9 +120,21 @@ def main(pasta):
             pg.locator('#anamnese dt').first.wait_for(timeout=15000)
             pg.click('#no-laudo')
             pg.locator('#ergo-anamnese-body dd', has_text='CONVENIO TESTE').wait_for(timeout=15000)
+            assert not pg.input_value('#fc')  # exame do ErgoPC: a FC da injeção não é conhecida
+            pg.click('#copy')
+            pg.locator('#toast', has_text='Falta a FC na injeção').wait_for(timeout=15000)
             pg.select_option('#mode', 'TE')
+            pg.locator('#status', has_text='Pronto para conferir').wait_for(timeout=15000)
+            pg.reload()  # o tipo escolhido fica para a próxima vez
+            pg.locator('#ergo-anamnese-body dd', has_text='CONVENIO TESTE').wait_for(timeout=15000)
+            assert pg.input_value('#mode') == 'TE'
             pg.wait_for_timeout(1500)
             foto('7-laudo-do-ergopc.png')
+            # exame do ErgoPC em que a tabela de PA tem FC acima da FC máx. gravada: o laudo avisa antes de copiar
+            pg.goto(url + '/?exame=102')
+            pg.locator('#review-message', has_text='A tabela de PA e FC tem 178 bpm').wait_for(timeout=15000)
+            pg.locator('#percent-src', has_text='Maior FC da tabela: 178 bpm').wait_for(timeout=15000)
+            foto('8-aviso-fc.png')
         except Exception as e:
             erros.append('parou em: %s' % e)
             foto('erro.png')

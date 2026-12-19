@@ -93,10 +93,26 @@ def achar_banco(ini, exe=None):
     return dsns_do_dbc(ler_arquivo(dbc), ntpath.dirname(exe) if exe else '')
 
 
+def formulas_vo2(texto):
+    """WinEPC.ini do ErgoPC -> (fórmula do Bruce, fórmula dos outros protocolos) escolhidas em Configurar VO2.
+
+    Assim o VO2 e o MET do exame feito aqui saem pela mesma fórmula que o ErgoPC deste PC usa. Sem a chave, a de fábrica.
+    NUNCA CONFERIDO com um WinEPC.ini de verdade: seção e chaves vêm do carregador de configuração do ErgoPC.exe.
+    """
+    d = ler_ini(texto)
+
+    def opcao(chave, maior):
+        v = d.get('protocolo.' + chave, '').strip()
+        return int(v) if v.isdigit() and int(v) <= maior else 0
+    return opcao('formulavo2bruce', 3), opcao('formulavo2outros', 2)
+
+
 def configurar(ini):
     """Junta o que o ergocdb.ini (opcional) diz com o que foi encontrado no computador."""
     exe = achar_ergopc(ini)
+    winepc = ntpath.join(os.environ.get('PUBLIC', ''), 'Micromed', 'ErgoPC', 'WinEPC.ini')
     return {
+        'vo2': formulas_vo2(ler_arquivo(winepc)) if os.path.isfile(winepc) else (0, 0),
         'exe': exe,
         'dsns': achar_banco(ini, exe),
         'usuario': ini.get('ergopc.usuario') or 'SYSDBA',  # usuário e senha padrão do Firebird, os que o ErgoPC usa

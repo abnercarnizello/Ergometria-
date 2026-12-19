@@ -50,15 +50,31 @@ PEDIR_PA = 40          # s antes do fim do estágio em que o ErgoPC dispara a me
 SEM_TELA = 5           # s sem a tela consultar: o protocolo deixa de subir a carga
 
 
-def vo2(protocolo, minutos, kmh, pct, sexo='', condicionamento=''):
-    """ml/kg/min pelas fórmulas padrão do ErgoPC (0x444bb4): Bruce pelo tempo e perfil; os outros por velocidade e inclinação."""
+# As fórmulas de VO2 que o ErgoPC oferece em Configurar VO2, na ordem das opções dele (docs/exame-sequencia.md, seção 5)
+FORMULAS_BRUCE = ('Bruce, pelo tempo de esforço', 'McConnell e Clark, pelo tempo de esforço', 'ACSM corrida', 'ACSM caminhada')
+FORMULAS_OUTROS = ('Balke', 'ACSM corrida', 'ACSM caminhada')
+
+
+def vo2(protocolo, minutos, kmh, pct, sexo='', condicionamento='', formulas=(0, 0)):
+    """ml/kg/min como o ErgoPC calcula (0x444bb4). formulas: as opções de Configurar VO2 (Bruce, outros); 0 é a de fábrica.
+
+    No Bruce de fábrica o VO2 sai do tempo de esforço e do perfil, não da carga: cresce dentro do estágio.
+    shortcut: os fatores de correção que o ErgoPC aplica às fórmulas ACSM não entram (de fábrica não mudam o resultado).
+    """
+    vm, g = kmh * 1000 / 60, pct / 100
+    acsm = (0.2 * vm + 0.9 * vm * g + 3.5, 0.1 * vm + 1.8 * vm * g + 3.5)  # corrida, caminhada
     if protocolo == 'Bruce':
+        f = formulas[0]
+        if f == 1:
+            return 2.282 * minutos + 8.545
+        if f in (2, 3):
+            return acsm[f - 2]
         if condicionamento == 'Cardiopata':
             return 2.33 * minutos + 9.48
         if sexo == 'F':
             return 3.36 * minutos + 1.06
         return 3.29 * minutos + 4.07 if condicionamento == 'Sedentário' else 3.78 * minutos + 0.19
-    return (pct / 100 + 0.073) * (kmh * 1000 / 60) * 1.8
+    return acsm[formulas[1] - 1] if formulas[1] in (1, 2) else (g + 0.073) * vm * 1.8
 
 
 def _relogio(s):
@@ -69,10 +85,11 @@ def _relogio(s):
 class Exame:
     """aparelho: enviar(letra), ler(), fechar(). esteira: EsteiraKT ou None (sem comando de esteira)."""
 
-    def __init__(self, aparelho, esteira, paciente, protocolo, pasta=None, simulado=False, relogio=time.monotonic, espera=time.sleep):
+    def __init__(self, aparelho, esteira, paciente, protocolo, pasta=None, simulado=False, relogio=time.monotonic, espera=time.sleep, formulas=(0, 0)):
         self.ap, self.kt, self.paciente, self.protocolo = aparelho, esteira, dict(paciente), protocolo
         self.estagios, self.simulado, self.relogio, self.espera = PROTOCOLOS[protocolo], simulado, relogio, espera
         self.quando = datetime.datetime.now()
+        self.formulas, self.injecao = formulas, None  # injeção do radiofármaco: momento e FC, quando marcada
         self.fase, self.aviso, self.erro = 'preparo', '', ''
         self.med = medidas.Medidor()
         self.rede, self.muscular = True, True
@@ -213,7 +230,11 @@ class Exame:
             return 0.0
         kmh, pct = self.estagios[self.estagio][1:]
         p = self.paciente
-        return vo2(self.protocolo, (self.relogio() - self.t_fase) / 60, kmh, pct, p.get('sexo', ''), p.get('condicionamento', '')) / 3.5
+        return vo2(self.protocolo, (self.relogio() - self.t_fase) / 60, kmh, pct, p.get('sexo', ''), p.get('condicionamento', ''), self.formulas) / 3.5
+
+    def formula(self):
+        """O nome da fórmula de VO2 em uso neste exame, para a tela dizer de onde sai o MET."""
+        return FORMULAS_BRUCE[self.formulas[0]] if self.protocolo == 'Bruce' else FORMULAS_OUTROS[self.formulas[1]]
 
     # --- comandos de quem opera -------------------------------------------------------------------------------------
 
@@ -272,6 +293,14 @@ class Exame:
         with self.trava:
             if self.fase in ('repouso', 'esforco', 'recuperacao'):
                 self._registro('manual')
+
+    def marcar_injecao(self):
+        """Radiofármaco injetado agora: guarda o momento e a FC e faz um registro de ECG. Marcar de novo substitui."""
+        with self.trava:
+            if self.fase != 'esforco':
+                raise ValueError('A injeção é marcada durante o esforço.')
+            self.injecao = {'t': self._t(), 'estagio': self._nome_estagio(), 'fc': self.med.fc}
+            self._registro('injeção')
 
     def filtros(self, rede, muscular):
         self.rede, self.muscular = bool(rede), bool(muscular)
@@ -340,7 +369,8 @@ class Exame:
                  'protocolo': self.protocolo, 'estagios': self.estagios, 'aviso': self.aviso, 'erro': self.erro,
                  'tracado': {'arquivo': os.path.basename(self.base) + '.ecg', 'hz': ecg.HZ, 'derivacoes': GRAVADAS,
                              'por_mv': ecg.POR_MV, 'formato': 'int16 little-endian, derivações intercaladas, sem filtro'},
-                 'registros': self.registros, 'pressoes': self.pressoes, 'tendencia': self.tendencia, 'resumo': self.resumo()}
+                 'registros': self.registros, 'pressoes': self.pressoes, 'injecao': self.injecao, 'tendencia': self.tendencia,
+                 'formula_vo2': self.formula(), 'resumo': self.resumo()}
         with open(self.base + '.json.tmp', 'w', encoding='utf-8') as f:
             json.dump(dados, f, ensure_ascii=False, indent=1)
         os.replace(self.base + '.json.tmp', self.base + '.json')
@@ -362,6 +392,7 @@ class Exame:
                 'dpmaxaval': max((x['dp'] for x in esf), default=0),
                 'metmaxaval': round(self.met_max, 1), 'vo2max': round(self.met_max * 3.5, 1),
                 'escoreduke': None, 'respostapas': '', 'respostapad': '',
+                'fc_injecao': self.injecao['fc'] if self.injecao else 0,
                 'anamnese': anamnese.linhas_anamnese(dict(p.get('anamnese') or {}, estatura=p.get('estatura'),
                                                         condicionamento=p.get('condicionamento'),
                                                         registroclinico=p.get('prontuario')), p.get('peso')),
@@ -387,7 +418,7 @@ class Exame:
                  'falta': int(fim - self.t_prot), 'duracao': int(self.duracao),
                  'fc': self.med.fc, 'fc_max': self.fc_max, 'fc_prev': 220 - idade if idade else 0,
                  'kmh': round(kmh, 1), 'pct': round(pct, 1), 'alvo_kmh': round(self.kt.alvo / POR_KMH, 1) if self.kt and not self.esteira_parada else 0,
-                 'met': round(self.met(), 1), 'met_max': round(self.met_max, 1),
+                 'met': round(self.met(), 1), 'met_max': round(self.met_max, 1), 'formula': self.formula(), 'injecao': self.injecao,
                  'pedir_pa': self.fase == 'esforco' and fim - self.t_prot <= PEDIR_PA and not na_fase,
                  'congelado': self.congelado, 'esteira': self.kt is not None, 'esteira_parada': self.esteira_parada,
                  'rede': self.rede, 'muscular': self.muscular,
@@ -409,7 +440,7 @@ def abrir(cfg, paciente, protocolo, simulado):
         raise ValueError('Protocolo desconhecido: %s.' % protocolo)
     if simulado:
         from . import simulado as falso
-        ex = Exame(None, esteira.EsteiraKT(falso.PortaSimulada()), paciente, protocolo, simulado=True)
+        ex = Exame(None, esteira.EsteiraKT(falso.PortaSimulada()), paciente, protocolo, simulado=True, formulas=cfg.get('vo2', (0, 0)))
         ex.ap = falso.EcgSimulado(ex.fc_simulada)
     else:
         import ntpath
@@ -419,6 +450,6 @@ def abrir(cfg, paciente, protocolo, simulado):
         except Exception:
             ap.fechar()
             raise
-        ex = Exame(ap, kt, paciente, protocolo, pasta=cfg.get('exames'))
+        ex = Exame(ap, kt, paciente, protocolo, pasta=cfg.get('exames'), formulas=cfg.get('vo2', (0, 0)))
     ex.iniciar()
     return ex

@@ -16,7 +16,7 @@ BASE = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))  #
 PAGINA = BASE / 'web' / 'gerador.html'
 TELA_EXAME = BASE / 'web' / 'exame.html'
 TELA_PACIENTES = BASE / 'web' / 'pacientes.html'
-COMANDOS = ('esforco', 'proximo', 'recuperacao', 'parar_esteira', 'registrar', 'encerrar')
+COMANDOS = ('esforco', 'proximo', 'recuperacao', 'parar_esteira', 'registrar', 'marcar_injecao', 'encerrar')
 
 
 SIM_NAO = ('Sim', 'Não')

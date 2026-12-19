@@ -101,6 +101,10 @@ with tempfile.TemporaryDirectory() as tmp:
                        'registroclinico': 'P-0001', 'qtd': 2, 'ultimo': '2026-12-11'}
     assert [p['numero'] for p in pedir('GET', '/api/pacientes?q=teste')[1]] == [1]
     assert [p['numero'] for p in pedir('GET', '/api/pacientes?q=A%C3%87%C3%83O')[1]] == [2]        # acento, como o ErgoPC grava
+    assert [p['numero'] for p in pedir('GET', '/api/pacientes?q=acao')[1]] == [2]                  # sem acento acha o nome acentuado
+    assert [p['numero'] for p in pedir('GET', '/api/pacientes?q=dois+a%C3%A7%C3%A3o')[1]] == [2]   # palavras em qualquer ordem
+    assert [p['numero'] for p in pedir('GET', '/api/pacientes?q=paciente')[1]] == [2, 3, 1]        # ordem alfabética sem acento
+    assert [p['numero'] for p in pedir('GET', '/api/pacientes?q=p-000')[1]] == [2, 1]              # prontuário pelo começo, sem maiúsculas
     assert [(p['numero'], p['qtd']) for p in pedir('GET', '/api/pacientes?q=cadastro+sem')[1]] == [(4, None)]  # nunca fez exame
     assert [p['numero'] for p in pedir('GET', '/api/pacientes?q=P-0002')[1]] == [2]
     assert pedir('GET', "/api/pacientes?q=x'%20or%201=1--")[1] == []                              # a busca vai como parâmetro

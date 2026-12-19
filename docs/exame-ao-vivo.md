@@ -8,7 +8,7 @@ Tela **Exame** (`/exame`), no mesmo programa do gerador de laudos. **Nada disto 
 2. **Preparo**: calibra o ECG como o ErgoPC faz ao abrir o exame ([ecg-escala-filtros.md](ecg-escala-filtros.md)). Se a calibração não passa, o exame segue com aviso de que o traçado está sem escala em mV.
 3. **Repouso → Esforço → Recuperação → Encerrado**, com as 12 derivações correndo (25 mm/s, 10 mm/mV, 1 mm = 4 pontos da tela), FC, batimento médio de 16 batimentos com ST por derivação, estágios do protocolo, velocidade e inclinação que estão indo para a esteira, MET, pressão anotada à mão e registros.
 4. **Parar esteira** está sempre na tela durante o exame: manda na hora o byte de parada que o ErgoPC manda (sem rampa de descida) e, se for no esforço, passa para a recuperação.
-5. Encerrado o exame, **Fazer o laudo** abre o gerador com o exame já na lista ("feito aqui"), com FC, PA, duplo produto, duração, protocolo, MET e a anamnese.
+5. Encerrado o exame, **Fazer o laudo** abre o Laudo já no exame feito aqui, com FC, PA, duplo produto, duração, protocolo, MET, a anamnese e, se a injeção foi marcada, a FC na injeção preenchida.
 
 ## Regras seguidas (as do ErgoPC, lidas do executável)
 
@@ -22,12 +22,15 @@ Tela **Exame** (`/exame`), no mesmo programa do gerador de laudos. **Nada disto 
 | Estágios | troca no fim do tempo do estágio; fim do último estágio leva à recuperação; nenhuma troca por FC | idem |
 | Registros automáticos | fim de cada estágio; recuperação aos 60 s e depois a cada 2 min | idem |
 | Recuperação | 3,0 km/h e 0 %, sem tempo fixo | idem |
-| VO2 e MET | Bruce pelo tempo e perfil; os outros por velocidade e inclinação; MET = VO2 / 3,5 | idem |
+| VO2 e MET | a fórmula escolhida em Configurar VO2 do ErgoPC deste PC (lida do `WinEPC.ini`); de fábrica, Bruce pelo tempo de esforço e perfil, os outros por velocidade e inclinação; MET = VO2 / 3,5. A tela diz qual fórmula está valendo | idem |
 | Duplo produto | PAS × FC | idem |
 
 ## Onde o ErgoCDB difere do ErgoPC, de propósito
 
 - **FC máxima prevista = 220 − idade.** A fórmula do ErgoPC não foi achada no executável.
+- **FC máxima do exame = a maior FC medida no esforço.** No ErgoPC é a FC do último registro de ECG do esforço ([exame-sequencia.md](exame-sequencia.md), seção 5).
+- **MET no Bruce cresce dentro do estágio** quando vale a fórmula de fábrica do ErgoPC (Bruce, pelo tempo de esforço: aos 3:32, homem não sedentário, 3,9 MET). É o que o ErgoPC faz. Com "ACSM Caminhada" escolhida no ErgoPC, o MET passa a ser o da carga do estágio (4,6 no estágio 1 do Bruce, 7,0 no 2). Os fatores de correção que o ErgoPC aplica às fórmulas ACSM não entram.
+- **Marcar injeção** (botão no esforço): guarda o momento e a FC da injeção do radiofármaco e faz um registro de ECG. O ErgoPC não tem isso. A FC vai para o laudo de medicina nuclear.
 - **A tela sumiu, a carga não sobe.** Se a tela fica mais de 5 s sem consultar o programa durante o esforço, o relógio do protocolo espera (a esteira segue como está) e a tela avisa quando volta.
 - **Recuperação nunca acelera a esteira**: vai a 3,0 km/h ou fica na velocidade em que estava, a que for menor. Os botões − e + mudam de 0,5 em 0,5 km/h, até 6 km/h.
 - **Registro "pico"** ao passar para a recuperação pela mão e **"parada"** ao parar a esteira no esforço. O ErgoPC não tem registro de pico automático.

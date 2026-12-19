@@ -278,6 +278,8 @@ Gravação automática: o registro automático liga `[form+0xc14]`; quando o tem
 
 Sejam t = tempo de esforço em minutos, v = velocidade em km/h, G = inclinação em %, vm = v*1000/60 (m/min).
 
+As opções abaixo são as de **Configurar VO2** do ErgoPC (formulário `TpFrmConfigurarVO2`): no Bruce, "Bruce", "McConnel TR e Clark BA", "ACSM Corrida", "ACSM Caminhada"; nos outros, "Balke", "ACSM Corrida", "ACSM Caminhada". Ficam em `%PUBLIC%\Micromed\ErgoPC\WinEPC.ini` (caminho nas strings do executável; seção `Protocolo`, chaves do carregador 0x42046c). [lido] nomes e chaves; o arquivo em si nunca foi visto.
+
 - Esteira, tipo Estágios, protocolo de nome "Bruce": rotina 0x444e64, seletor `FormulaVO2Bruce` (`[cfg+0xf3c]`):
   - 0: por tempo e perfil. Condicionamento "Cardiopata": `2.33*t + 9.48`. Sexo masculino e "Sedentário": `3.29*t + 4.07`. Masculino não sedentário: `3.78*t + 0.19`. Feminino: `3.36*t + 1.06`.
   - 1: `2.282*t + 8.545`.
@@ -297,6 +299,10 @@ Sejam t = tempo de esforço em minutos, v = velocidade em km/h, G = inclinação
 **VO2 máximo previsto** (0x4dd5b8, guarda em `[form+0xbe0]`): masculino `60 - 0.55*idade`; feminino `48 - 0.37*idade`; na esteira o resultado é multiplicado por 1.11. [lido] constantes 0.55, 60, 0.37, 48, 1.11; que a variável seja a idade é [inferido].
 
 **Duplo produto** = PAS vezes FC (seção 4). [lido]
+
+**FC máxima alcançada** (`ERGOMETRIAS.FCMaxAval`, `[dm+0x330]`): a rotina em 0x4bc126 a 0x4bc2a7 percorre os registros de ECG do exame (tabela `REGISTROS`) e, a cada registro com `Fase` = 30 (esforço) e `Estagio` > 0, copia o `Fc` do registro para `FCMaxAval`, a velocidade para `[dm+0x3b4]` e a inclinação para `[dm+0x3b8]`; para no primeiro registro de fase maior que 30. Sem registro de esforço, zera os três. [lido] Ou seja: a "FC máx." do ErgoPC é a **FC do último registro de ECG feito no esforço**, não o maior valor visto no exame nem a FC anotada com a pressão (`REGISTROSPRESSAO`). Sem registro de ECG no pico, ela fica abaixo da FC de pico. O campo é editável na tela Cálculos do ErgoPC (`pDBEditFCMaxEditavel`). O primeiro registro, quando é de fase menor que 30, dá a FC de `[dm+0x3b0]` (pré-esforço [inferido]).
+
+**Duração da prova** (`ERGOMETRIAS.DuracaoDaProva`, `[dm+0x700]`): gravada em 0x4ba7d3 a 0x4ba86f a partir de `[form+0xbec]`, os segundos de esforço guardados ao entrar na recuperação (seção 2). [lido] É o tempo de esforço, não o tempo do último registro nem da última pressão.
 
 **FC máxima prevista**: não localizada. [aberto] Campo `ERGOMETRIAS.FCMaxPrev` em `[dm+0x334]`; acessos em 0x44e350, 0x46d949, 0x46dc51, 0x474ca3, 0x48b0b5, 0x48d9bd; campo de tela `pDBEditFCMaxPrevista` (formulário `@7e21ce`, offset 0x4c8, usos em 0x454a38, 0x4704e6, 0x493c25) e `pEditFCSubmaxPrevista`. Procurar ali a constante 220 como imediato inteiro.
 

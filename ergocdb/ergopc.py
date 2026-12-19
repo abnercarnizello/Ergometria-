@@ -3,6 +3,8 @@ import ctypes
 import datetime as dt
 import sys
 import threading
+import time
+import unicodedata
 
 import fdb
 import fdb.ibase
@@ -125,14 +127,31 @@ class ErgoPC:
 
     def pacientes(self, busca=''):
         """Cadastro de pacientes do ErgoPC, até 50: por nome ou prontuário; sem busca, os de exame mais recente."""
-        if busca:
+        if not busca:
             return self._rows(
-                "select first 50 " + PACIENTE + ", r.qtd, r.ultimo from pacientes p left join " + POR_PACIENTE +
-                " on r.np = p.numero where p.nome containing ? or p.registroclinico starting with ?"
-                " order by p.nome, p.datanascimento", busca, busca)
-        return self._rows(
-            "select first 50 " + PACIENTE + ", r.qtd, r.ultimo from pacientes p join " + POR_PACIENTE +
-            " on r.np = p.numero order by r.ultimo desc, p.nome")
+                "select first 50 " + PACIENTE + ", r.qtd, r.ultimo from pacientes p join " + POR_PACIENTE +
+                " on r.np = p.numero order by r.ultimo desc, p.nome")
+        # O CONTAINING do Firebird distingue acento ("goncalves" não acha GONÇALVES) e a ordenação do banco depende
+        # do conjunto de caracteres com que ele foi criado: a comparação é feita aqui, sobre o cadastro inteiro.
+        termos = sem_acento(busca).split()
+        achados = sorted((sem_acento(r['nome']), r['numero']) for r in self._cadastro()
+                         if all(t in sem_acento(r['nome']) for t in termos)
+                         or sem_acento(r['registroclinico']).startswith(sem_acento(busca)))[:50]
+        if not achados:
+            return []
+        ordem = {numero: i for i, (_, numero) in enumerate(achados)}
+        linhas = self._rows(
+            "select " + PACIENTE + ", r.qtd, r.ultimo from pacientes p left join " + POR_PACIENTE +
+            " on r.np = p.numero where p.numero in (" + ", ".join("?" * len(ordem)) + ")", *ordem)
+        return sorted(linhas, key=lambda r: ordem[r['numero']])
+
+    def _cadastro(self):
+        """Número, nome e prontuário de todos os pacientes; guardado por 10 s para a busca não reler a cada tecla."""
+        quando, linhas = getattr(self, '_nomes', (0, None))
+        if linhas is None or time.monotonic() - quando > 10:
+            linhas = self._rows("select p.numero, p.nome, p.registroclinico from pacientes p")
+            self._nomes = (time.monotonic(), linhas)
+        return linhas
 
     def paciente(self, numero):
         """Um paciente do cadastro e os exames de ergometria dele, o mais recente primeiro."""
@@ -161,6 +180,11 @@ class ErgoPC:
             return ok
         finally:
             c.close()
+
+
+def sem_acento(s):
+    """Minúsculas e sem acento, para comparar nomes: 'GONÇALVES' e 'goncalves' ficam iguais."""
+    return ''.join(c for c in unicodedata.normalize('NFD', str(s or '')) if not unicodedata.combining(c)).casefold()
 
 
 def _val(v):

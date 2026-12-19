@@ -39,6 +39,8 @@ nav{display:flex;gap:4px}
 nav a{padding:7px 12px;border-radius:6px;color:var(--muted);text-decoration:none;font-size:14px}
 nav a:hover{background:#edf4f3;color:var(--ink)}
 nav a[aria-current]{background:#e3efed;color:var(--ink);font-weight:600}
+nav a+a{margin-left:16px;position:relative}
+nav a+a::before{content:'›';position:absolute;left:-14px;top:50%;transform:translateY(-54%);color:#9aabaf;font-weight:400}
 .chip{margin-left:auto;font-size:13px;color:var(--muted)}
 .chip.sim{color:#6b4e00;background:#fff1c7;border-radius:5px;padding:5px 10px;font-weight:600}
 
@@ -146,7 +148,7 @@ a.botao{display:inline-block;border-radius:6px;padding:11px 16px;text-decoration
 <body>
 <header>
  <h1>ErgoCDB</h1>
- <nav aria-label="Telas do programa"><a href="/pacientes">Pacientes</a><a href="/exame" aria-current="page">Exame</a><a href="/">Laudo</a><a id="pacs" target="_blank" rel="noopener noreferrer" hidden>PACS</a></nav>
+ <nav aria-label="Telas do programa"><a href="/pacientes">Pacientes</a><a href="/exame" aria-current="page">Exame</a><a href="/" id="nav-laudo">Laudo</a><a id="pacs" target="_blank" rel="noopener noreferrer" hidden>PACS</a></nav>
  <span class="chip" id="modo"></span>
 </header>
 <div class="avisos" aria-live="assertive">
@@ -214,9 +216,10 @@ a.botao{display:inline-block;border-radius:6px;padding:11px 16px;text-decoration
   <button class="primary" id="principal" type="button"></button>
   <button id="proximo" type="button">Próximo estágio</button>
   <button id="registrar" type="button">Registrar ECG</button>
+  <button id="injecao" type="button" title="Radiofármaco injetado agora: guarda o momento e a FC para o laudo">Marcar injeção</button>
   <button id="encerrar" type="button">Encerrar</button>
   <span id="resumo-fim" hidden></span>
-  <a class="botao primary" id="laudar" href="/" hidden>Fazer o laudo</a>
+  <a class="botao primary" id="laudar" href="/?exame=0" hidden>Fazer o laudo</a>
   <button id="novo" type="button" hidden>Novo exame</button>
   <div class="filtros" id="filtros"><label><input type="checkbox" id="f-rede" checked>Filtro de rede</label><label><input type="checkbox" id="f-musc" checked>Filtro muscular</label><label>Ganho<select id="ganho"><option value="20">5 mm/mV</option><option value="40" selected>10 mm/mV</option><option value="80">20 mm/mV</option></select></label></div>
   <button class="danger" id="parar" type="button">Parar esteira</button>
@@ -237,10 +240,12 @@ a.botao{display:inline-block;border-radius:6px;padding:11px 16px;text-decoration
   <section>
    <div class="linha"><span id="fase"></span><span id="tempo" class="num"></span></div>
    <div class="linha"><span id="estagio"></span><span id="troca" class="num"></span></div>
+   <div class="linha" id="linha-inj" hidden><span>Radiofármaco</span><span id="inj" class="num"></span></div>
   </section>
   <section>
    <h2>Esteira</h2>
    <div class="linha"><span><b id="kmh" class="num">0,0</b> km/h</span><span><b id="pct" class="num">0</b> %</span><span><b id="met" class="num">–</b> MET</span></div>
+   <p class="nota" id="formula"></p>
    <div class="passo" id="passo-rec" hidden><span>Velocidade na recuperação</span><button type="button" id="menos" aria-label="Diminuir 0,5 km/h">−</button><button type="button" id="mais" aria-label="Aumentar 0,5 km/h">+</button></div>
    <p class="nota" id="sem-esteira" hidden>Sem porta da esteira em ergocdb.ini: o exame segue sem comandar a esteira.</p>
   </section>
@@ -271,7 +276,7 @@ const PX_S = 100, POR_MV = 200, HZ = 300;  // 1 mm = 4 px: 25 mm/s
 let PX_MV = 40;  // 10 mm/mV; o seletor de ganho troca
 const FASES = {preparo: 'Preparando', repouso: 'Repouso', esforco: 'Esforço', recuperacao: 'Recuperação', fim: 'Encerrado'};
 const NOME_PRINCIPAL = {repouso: 'Iniciar esforço', esforco: 'Iniciar recuperação', recuperacao: 'Encerrar exame'};
-let cfg = {}, e = null, n = 0, vMedia = -1, fila = [], falhas = 0, querNovo = false, armado = 0, exameVisto = '';
+let cfg = {}, e = null, n = 0, vMedia = -1, fila = [], falhas = 0, querNovo = false, armado = 0, armadoInj = 0, exameVisto = '';
 
 const br = (v, casas) => Number(v).toFixed(casas).replace('.', ',');
 const relogio = s => { s = Math.max(0, Math.floor(s)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
@@ -476,6 +481,11 @@ function aplicar(novo) {
  $('troca').textContent = fase === 'esforco' ? 'troca em ' + relogio(e.falta) : '';
  $('kmh').textContent = br(e.kmh, 1); $('pct').textContent = br(e.pct, e.pct % 1 ? 1 : 0);
  $('met').textContent = fase === 'esforco' ? br(e.met, 1) : e.met_max ? br(e.met_max, 1) : '–';
+ $('formula').textContent = e.met_max || fase === 'esforco' ? 'VO2 e MET: ' + e.formula + ' (fórmula do ErgoPC).' : '';
+ $('linha-inj').hidden = !e.injecao;
+ if (e.injecao) $('inj').textContent = e.injecao.estagio + ' ' + relogio(e.injecao.t) + ' · ' + (e.injecao.fc || '–') + ' bpm';
+ // o exame feito aqui já tem o que laudar: o Laudo abre nele
+ $('nav-laudo').href = fase === 'recuperacao' || fase === 'fim' ? '/?exame=0' : '/';
  $('sem-esteira').hidden = e.esteira || fase === 'fim';
  $('passo-rec').hidden = !(fase === 'recuperacao' && e.esteira && !e.esteira_parada);
 
@@ -494,6 +504,8 @@ function aplicar(novo) {
  if (vivo && !(fase === 'recuperacao' && armado > Date.now())) p.textContent = NOME_PRINCIPAL[fase];
  $('proximo').hidden = fase !== 'esforco';
  $('registrar').hidden = !vivo;
+ $('injecao').hidden = fase !== 'esforco';
+ if (!(armadoInj > Date.now())) $('injecao').textContent = e.injecao ? 'Remarcar injeção' : 'Marcar injeção';
  $('encerrar').hidden = fase !== 'repouso' && fase !== 'esforco';
  if (!(armado > Date.now())) $('encerrar').textContent = 'Encerrar';
  $('filtros').hidden = !vivo;
@@ -504,7 +516,8 @@ function aplicar(novo) {
  if (fase === 'fim') {
   const pico = e.pressoes.filter(x => x.fase !== 'repouso').sort((a, b) => b.pas - a.pas)[0];
   $('resumo-fim').textContent = 'Exame encerrado · esforço ' + relogio(e.duracao) + ' · FC máx. ' + e.fc_max
-   + (e.fc_prev ? ' (' + Math.round(e.fc_max / e.fc_prev * 100) + ' %)' : '') + (pico ? ' · PA máx. ' + pico.pas + '/' + pico.pad : '') + ' · ' + br(e.met_max, 1) + ' MET';
+   + (e.fc_prev ? ' (' + Math.round(e.fc_max / e.fc_prev * 100) + ' %)' : '') + (pico ? ' · PA máx. ' + pico.pas + '/' + pico.pad : '') + ' · ' + br(e.met_max, 1) + ' MET'
+   + (e.injecao ? ' · injeção com FC ' + e.injecao.fc : '');
  }
 
  // pressão e registros
@@ -540,6 +553,10 @@ $('principal').onclick = () => {
 $('encerrar').onclick = () => confirmarEncerrar($('encerrar'), 'Toque de novo: encerrar');
 $('proximo').onclick = () => cmd('proximo');
 $('registrar').onclick = () => cmd('registrar');
+$('injecao').onclick = () => {  // a primeira marca vale no toque; remarcar pede dois toques em 4 s
+ if (!e.injecao || armadoInj > Date.now()) { armadoInj = 0; cmd('marcar_injecao'); return; }
+ armadoInj = Date.now() + 4000; $('injecao').textContent = 'Toque de novo: remarcar';
+};
 $('parar').onclick = () => cmd('parar_esteira');
 $('menos').onclick = () => cmd('velocidade', {kmh: Math.max(0, e.alvo_kmh - .5)});
 $('mais').onclick = () => cmd('velocidade', {kmh: e.alvo_kmh + .5});

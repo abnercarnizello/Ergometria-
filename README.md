@@ -3,15 +3,15 @@
 Programa para o PC da ergometria. Um duplo clique abre o **Micromed ErgoPC 13** e o **gerador de laudos** já ligado ao banco do ErgoPC:
 
 1. O exame, o ECG e a esteira continuam no ErgoPC.
-2. No gerador, você escolhe o exame. Paciente, data e % da FC máxima entram sozinhos, e o painel mostra FC, PA, duplo produto, duração, protocolo, MET, VO2, Duke e a PA e FC por estágio.
+2. No **Laudo**, você escolhe o exame (ou chega nele pela ficha do paciente, ou por **Fazer o laudo** ao encerrar o exame feito aqui). O tipo do laudo fica no último usado neste computador. Se a tabela de PA tiver FC acima da FC máx. gravada no ErgoPC, o laudo avisa antes de copiar. Paciente, data e % da FC máxima entram sozinhos, e o painel mostra FC, PA, duplo produto, duração, protocolo, MET, VO2, Duke e a PA e FC por estágio.
 3. O laudo vai para o ErgoPC por **Copiar p/ Micromed** (área de transferência, é só colar) ou por **Gravar no ErgoPC** (grava direto no exame, com confirmação).
 4. **Abrir PACS** abre o PACS Swap do CDB. **Copiar laudo** serve a Central de Laudos.
 5. A tela **Exame**, no mesmo programa, faz o exame sem o ErgoPC: ECG de 12 derivações, FC, ST, estágios, esteira, pressão e registros. **Ainda não rodou em aparelho**; ela abre em Simulação para conhecer a tela. Ver [docs/exame-ao-vivo.md](docs/exame-ao-vivo.md).
-6. A tela **Pacientes** busca no cadastro do ErgoPC por nome ou prontuário (só leitura), mostra as ergometrias de cada paciente com a anamnese e abre o exame escolhido no laudo ou um exame novo com os dados do paciente. A **anamnese** do ErgoPC (indicação, antecedentes, fatores de risco, medicamentos, convênio, solicitante, responsável) aparece no laudo; no exame feito pela tela Exame ela é preenchida na abertura e fica guardada com o exame. **Ainda não rodou contra o banco real.**
+6. A tela **Pacientes** busca no cadastro do ErgoPC por nome ou prontuário (só leitura; a busca ignora acento e maiúsculas e aceita as palavras em qualquer ordem), mostra as ergometrias de cada paciente com a anamnese e abre o exame escolhido no laudo ou um exame novo com os dados do paciente. A **anamnese** do ErgoPC (indicação, antecedentes, fatores de risco, medicamentos, convênio, solicitante, responsável) aparece no laudo; no exame feito pela tela Exame ela é preenchida na abertura e fica guardada com o exame. **Ainda não rodou contra o banco real.**
 
 ## Instalação no PC da ergometria
 
-1. Baixe `ErgoCDB.exe` nos artefatos do build (aba Actions → build-windows).
+1. Baixe `ErgoCDB.exe` em **Releases → ErgoCDB (prévia)**, que o build do ramo `fluxo-unico` republica a cada build verde (ou nos artefatos do build, aba Actions → build-windows).
 2. Dê dois cliques e deixe a janela preta aberta. O navegador abre em `http://127.0.0.1:8765/`.
 
 Não precisa configurar: o programa acha o ErgoPC, o banco (pelo `DBC.INI` do ErgoPC) e o `fbclient.dll` do Firebird. Se algo estiver fora do lugar padrão, ou se o endereço do PACS mudar, copie `ergocdb.ini.exemplo` como `ergocdb.ini` ao lado do `.exe` e preencha só a linha necessária.

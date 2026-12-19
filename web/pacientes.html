@@ -26,6 +26,8 @@ nav{display:flex;gap:4px}
 nav a{padding:7px 12px;border-radius:6px;color:var(--muted);text-decoration:none;font-size:14px}
 nav a:hover{background:#edf4f3;color:var(--ink)}
 nav a[aria-current]{background:#e3efed;color:var(--ink);font-weight:600}
+nav a+a{margin-left:16px;position:relative}
+nav a+a::before{content:'›';position:absolute;left:-14px;top:50%;transform:translateY(-54%);color:#9aabaf;font-weight:400}
 .chip{margin-left:auto;font-size:13px;color:var(--muted)}
 
 main{max-width:1320px;margin:24px auto;padding:0 20px 28px;display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:28px;align-items:start}
