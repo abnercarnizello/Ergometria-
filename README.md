@@ -11,7 +11,7 @@ Programa para o PC da ergometria. Um duplo clique abre o **Micromed ErgoPC 13** 
 
 ## Instalação no PC da ergometria
 
-1. Baixe `ErgoCDB.exe` em **Releases → ErgoCDB (prévia)**, que o build do ramo `fluxo-unico` republica a cada build verde (ou nos artefatos do build, aba Actions → build-windows).
+1. Baixe `ErgoCDB.exe` em **Releases → ErgoCDB (prévia)**, que o build da `main` republica a cada build verde (ou nos artefatos do build, aba Actions → build-windows).
 2. Dê dois cliques e deixe a janela preta aberta. O navegador abre em `http://127.0.0.1:8765/`.
 
 Não precisa configurar: o programa acha o ErgoPC, o banco (pelo `DBC.INI` do ErgoPC) e o `fbclient.dll` do Firebird. Se algo estiver fora do lugar padrão, ou se o endereço do PACS mudar, copie `ergocdb.ini.exemplo` como `ergocdb.ini` ao lado do `.exe` e preencha só a linha necessária.

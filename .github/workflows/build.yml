@@ -54,16 +54,16 @@ jobs:
           $saida = ('SIM' | & dist\ErgoCDB.exe bancada esteira COM250 2>&1 | Out-String)
           if ($saida -notmatch 'COM250' -or $saida -match 'No module named') { throw "A bancada não abriu como esperado: $saida" }
           exit 0
-      # Link fixo para baixar o programa do último build verde deste ramo (repositório privado: pede login no GitHub)
+      # Link fixo para baixar o programa do último build verde da main
       - name: Publica o ErgoCDB.exe como pré-lançamento
-        if: github.ref == 'refs/heads/fluxo-unico'
+        if: github.ref == 'refs/heads/main'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete ergocdb-previa --yes --cleanup-tag 2>$null
           Start-Sleep 5
-          gh release create ergocdb-previa dist/ErgoCDB.exe dist/ergocdb.ini.exemplo --prerelease --target $env:GITHUB_SHA --title "ErgoCDB (prévia)" --notes "ErgoCDB.exe de 32 bits do último build verde do ramo fluxo-unico ($env:GITHUB_SHA). Esteira e ECG de verdade ainda não foram validados em aparelho: ver README."
+          gh release create ergocdb-previa dist/ErgoCDB.exe dist/ergocdb.ini.exemplo --prerelease --target $env:GITHUB_SHA --title "ErgoCDB (prévia)" --notes "ErgoCDB.exe de 32 bits do último build verde da main ($env:GITHUB_SHA). Esteira e ECG de verdade ainda não foram validados em aparelho: ver README."
           if ($LASTEXITCODE -ne 0) { throw 'O pré-lançamento não foi publicado.' }
 
   # Prints das telas com o exame em simulação (pacientes inventados), publicados no ramo "prints" para conferência visual
