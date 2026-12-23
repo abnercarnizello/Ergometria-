@@ -1,0 +1,95 @@
+name: build-windows
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+jobs:
+  exe:
+    runs-on: windows-latest
+    permissions:
+      contents: write   # para publicar o .exe como pré-lançamento
+    steps:
+      - uses: actions/checkout@v4
+      # 32 bits: o fbclient.dll do Firebird 2.0 instalado no PC da ergometria é 32 bits
+      # 3.8: última versão do Python que roda no Windows 7; da 3.9 em diante o .exe exige Windows 8.1 ou mais novo
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.8'
+          architecture: x86
+      - run: pip install -r requirements.txt pyinstaller
+      - run: python tests/teste_aparelhos.py
+      - run: python tests/teste_exame.py
+      - run: pyinstaller --onefile --name ErgoCDB --add-data "web;web" ergocdb/__main__.py
+      - run: copy ergocdb.ini.exemplo dist\ergocdb.ini.exemplo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ErgoCDB
+          path: dist/
+      - name: O .exe sobe e entrega a página
+        shell: pwsh
+        run: |
+          Set-Content smoke.ini "[servidor]`nabrir_navegador = nao"
+          $p = Start-Process dist\ErgoCDB.exe -ArgumentList smoke.ini -PassThru
+          try {
+            $ok = $false
+            foreach ($i in 1..30) {
+              Start-Sleep 1
+              try { $ok = (Invoke-WebRequest http://127.0.0.1:8765/ -UseBasicParsing).Content -match 'Gerador de laudos' } catch {}
+              if ($ok) { break }
+            }
+            if (-not $ok) { throw 'O ErgoCDB.exe não entregou a página.' }
+            if ((Invoke-WebRequest http://127.0.0.1:8765/exame -UseBasicParsing).Content -notmatch 'id="sala"') { throw 'O ErgoCDB.exe não entregou a tela do exame.' }
+            if ((Invoke-WebRequest http://127.0.0.1:8765/pacientes -UseBasicParsing).Content -notmatch 'id="busca"') { throw 'O ErgoCDB.exe não entregou a tela de pacientes.' }
+            # exame em simulação dentro do .exe: calibra, mede a FC do traçado sintético e para
+            $h = @{ 'X-Ergo' = '1' }
+            Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8765/api/vivo -Headers $h -ContentType 'application/json' -Body '{"cmd":"novo","simulado":true,"protocolo":"Bruce","paciente":{"idade":50}}' | Out-Null
+            Start-Sleep 20
+            $e = Invoke-RestMethod http://127.0.0.1:8765/api/vivo
+            if ($e.fase -ne 'repouso' -or $e.fc -lt 50 -or $e.erro) { throw "O exame em simulação não andou: fase $($e.fase), FC $($e.fc), $($e.erro)" }
+            Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8765/api/vivo -Headers $h -ContentType 'application/json' -Body '{"cmd":"encerrar"}' | Out-Null
+          } finally { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+      - name: A bancada vem dentro do .exe, com a biblioteca da serial
+        shell: pwsh
+        run: |
+          $saida = ('SIM' | & dist\ErgoCDB.exe bancada esteira COM250 2>&1 | Out-String)
+          if ($saida -notmatch 'COM250' -or $saida -match 'No module named') { throw "A bancada não abriu como esperado: $saida" }
+          exit 0
+      # Link fixo para baixar o programa do último build verde da main
+      - name: Publica o ErgoCDB.exe como pré-lançamento
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete ergocdb-previa --yes --cleanup-tag 2>$null
+          Start-Sleep 5
+          gh release create ergocdb-previa dist/ErgoCDB.exe dist/ergocdb.ini.exemplo --prerelease --target $env:GITHUB_SHA --title "ErgoCDB (prévia)" --notes "ErgoCDB.exe de 32 bits do último build verde da main ($env:GITHUB_SHA). Esteira e ECG de verdade ainda não foram validados em aparelho: ver README."
+          if ($LASTEXITCODE -ne 0) { throw 'O pré-lançamento não foi publicado.' }
+
+  # Prints das telas com o exame em simulação (pacientes inventados), publicados no ramo "prints" para conferência visual
+  prints:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt playwright
+      - run: playwright install --with-deps chromium
+      # Firebird local, só para o banco de teste inventado (tests/banco_sintetico.sql)
+      - run: sudo apt-get update && sudo apt-get install -y firebird3.0-server-core libfbclient2
+      - run: python tests/teste_exame.py
+      - run: python tests/teste.py
+      - run: python tools/prints.py prints
+      - name: Publica no ramo prints
+        if: always()
+        run: |
+          cd prints
+          git init -q -b prints
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -qm "Prints das telas em simulação, de $GITHUB_SHA"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" prints

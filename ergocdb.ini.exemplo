@@ -1,0 +1,26 @@
+; Opcional. Sem este arquivo o programa procura tudo sozinho: ErgoPC em Arquivos de Programas,
+; banco pelo DBC.INI do ErgoPC e fbclient.dll ao lado do ErgoPC ou no Firebird instalado.
+; Para mudar algo, copie como ergocdb.ini ao lado do ErgoCDB.exe e tire o ";" só da linha que precisar.
+
+[ergopc]
+; exe = C:\Program Files (x86)\Micromed\ErgoPC\ErgoPC.exe
+; banco = C:\Program Files (x86)\Micromed\ErgoPC\DB\ERGOPC13.FDB
+; fbclient = C:\Program Files (x86)\Firebird\Firebird_2_0\bin\fbclient.dll
+; usuario = SYSDBA
+; senha =
+
+[sistemas]
+; Endereço que o botão "Abrir PACS" abre. Sem esta linha vale o PACS Swap do CDB.
+; Login e senha não ficam aqui nem no programa: o navegador do PC do exame guarda no primeiro acesso.
+; pacs = http://
+
+[aparelhos]
+; Só para o exame feito por este programa (ainda em validação). O ECG USB é achado sozinho.
+; Porta serial da esteira Inbramed KT (Gerenciador de Dispositivos). Sem esta linha o exame roda sem comandar a esteira.
+; esteira = COM3
+; Pasta onde ficam os exames feitos aqui (traçado, registros e laudo). Sem esta linha: pasta "exames" ao lado do programa.
+; exames = C:\ErgoCDB\exames
+
+[servidor]
+; porta = 8765
+; abrir_navegador = nao
